@@ -20,10 +20,10 @@ signal state_updated(state: Dictionary)
 @export var peer_id: int = 1
 @export var is_bot: bool = false
 
-@onready var camera_rig: ThirdPersonCamera = $CameraRig
-@onready var visual_root: CharacterVisual = $VisualRoot
-@onready var health_component: HealthComponent = $HealthComponent
-@onready var weapon_controller: WeaponController = $WeaponController
+@onready var camera_rig: ThirdPersonCamera = get_node_or_null("CameraRig") as ThirdPersonCamera
+@onready var visual_root: CharacterVisual = get_node_or_null("VisualRoot") as CharacterVisual
+@onready var health_component: HealthComponent = get_node_or_null("HealthComponent") as HealthComponent
+@onready var weapon_controller: WeaponController = get_node_or_null("WeaponController") as WeaponController
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _coyote_timer: float = 0.0

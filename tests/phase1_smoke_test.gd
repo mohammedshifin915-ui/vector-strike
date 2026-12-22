@@ -67,19 +67,46 @@ func _ready() -> void:
 			if inst == null:
 				errors.append("Failed to instantiate scene: %s" % scene_path)
 			else:
-				if scene_path.ends_with("player.tscn"):
+				if scene_path.ends_with("player.tscn") or scene_path.ends_with("enemy_bot.tscn"):
 					add_child(inst)
+					var vis := inst.get_node_or_null("VisualRoot") as Node3D
+					var skel := _find_type(vis, "Skeleton3D") as Skeleton3D
+					if skel == null:
+						errors.append("%s missing Skeleton3D." % scene_path)
+					else:
+						var s_scale := skel.global_transform.basis.get_scale()
+						if not s_scale.is_equal_approx(Vector3.ONE):
+							errors.append("%s Skeleton3D scale %s != (1,1,1)." % [scene_path, s_scale])
+						var h_idx := skel.find_bone("Head")
+						var f_idx := skel.find_bone("LeftFoot")
+						if h_idx == -1 or f_idx == -1:
+							errors.append("%s missing Head/LeftFoot bones." % scene_path)
+						else:
+							var span := (skel.global_transform * skel.get_bone_global_pose(h_idx)).origin.y - (skel.global_transform * skel.get_bone_global_pose(f_idx)).origin.y
+							if span < 1.3 or span > 1.9:
+								errors.append("%s humanoid span %.2fm out of [1.3, 1.9]." % [scene_path, span])
 					var wpn := inst.get_node_or_null("WeaponController")
+					if wpn == null or wpn.weapon_loadout.is_empty():
+						errors.append("%s missing WeaponController loadout." % scene_path)
+					else:
+						for slot in range(wpn.weapon_loadout.size()):
+							wpn.switch_weapon(slot)
+							var active := wpn.get("_active_model") as Node3D
+							if active != null:
+								var wa := _compute_world_aabb(active)
+								var max_d := maxf(wa.size.x, maxf(wa.size.y, wa.size.z))
+								if max_d < 0.15 or max_d > 1.2:
+									errors.append("%s weapon slot %d max_dim=%.2fm out of [0.15, 1.2]." % [scene_path, slot, max_d])
+						if scene_path.ends_with("player.tscn"):
+							if wpn.weapon_loadout.size() != 3:
+								errors.append("Player missing 3-weapon loadout.")
+							wpn.switch_weapon(1)
+							if wpn.get_current_weapon().weapon_id != "pistol":
+								errors.append("Weapon switching to pistol failed.")
 					var hp := inst.get_node_or_null("HealthComponent")
-					if wpn == null or wpn.weapon_loadout.size() != 3:
-						errors.append("Player missing 3-weapon loadout.")
-					else:
-						wpn.switch_weapon(1)
-						if wpn.get_current_weapon().weapon_id != "pistol":
-							errors.append("Weapon switching to pistol failed.")
 					if hp == null:
-						errors.append("Player missing HealthComponent.")
-					else:
+						errors.append("%s missing HealthComponent." % scene_path)
+					elif scene_path.ends_with("player.tscn"):
 						hp.take_damage(35.0, 99)
 						if not is_equal_approx(hp.current_health, 65.0):
 							errors.append("HealthComponent damage calculation failed.")
@@ -117,3 +144,34 @@ func _ready() -> void:
 		for err in errors:
 			push_error("[Phase1SmokeTest] " + err)
 		get_tree().quit(1)
+
+
+func _find_type(node: Node, type_name: String) -> Node:
+	if node == null:
+		return null
+	if node.is_class(type_name):
+		return node
+	for c in node.get_children():
+		var found := _find_type(c, type_name)
+		if found != null:
+			return found
+	return null
+
+
+func _compute_world_aabb(root: Node3D) -> AABB:
+	var combined := AABB()
+	var first := true
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D and (cur as MeshInstance3D).visible:
+			var mi := cur as MeshInstance3D
+			var world_aabb := mi.global_transform * mi.get_aabb()
+			if first:
+				combined = world_aabb
+				first = false
+			else:
+				combined = combined.merge(world_aabb)
+		for c in cur.get_children():
+			stack.append(c)
+	return combined
