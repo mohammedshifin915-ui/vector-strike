@@ -55,7 +55,10 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	PlayerManager.unregister_player(peer_id)
+	set_physics_process(false)
+	if camera_rig != null:
+		camera_rig.set_camera_active(false)
+	PlayerManager.unregister_player(peer_id, self)
 
 
 func _physics_process(delta: float) -> void:

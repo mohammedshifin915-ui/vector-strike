@@ -20,6 +20,18 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_update_home_center()
 	resized.connect(_update_home_center)
+	if not SceneManager.scene_changing.is_connected(_on_scene_changing):
+		SceneManager.scene_changing.connect(_on_scene_changing)
+
+
+func _exit_tree() -> void:
+	if SceneManager.scene_changing.is_connected(_on_scene_changing):
+		SceneManager.scene_changing.disconnect(_on_scene_changing)
+	_reset_stick()
+
+
+func _on_scene_changing(_target: String) -> void:
+	_reset_stick()
 
 
 func _notification(what: int) -> void:

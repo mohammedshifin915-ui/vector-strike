@@ -19,8 +19,7 @@ var _is_active: bool = true
 
 func _ready() -> void:
 	top_level = true
-	if get_parent() is Node3D:
-		global_position = (get_parent() as Node3D).global_position + Vector3(0.0, 1.5, 0.0)
+	snap_to_target()
 
 
 func set_camera_active(active: bool) -> void:

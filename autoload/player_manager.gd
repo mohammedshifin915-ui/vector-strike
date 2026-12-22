@@ -37,20 +37,39 @@ func register_player(peer_id: int, player_node: Node) -> void:
 	player_registered.emit(peer_id, player_node)
 
 
-func unregister_player(peer_id: int) -> void:
-	if _active_players.has(peer_id):
-		_active_players.erase(peer_id)
-		player_unregistered.emit(peer_id)
+func unregister_player(peer_id: int, expected_node: Node = null) -> void:
+	if not _active_players.has(peer_id):
+		return
+	# Prevent an outgoing scene's Player._exit_tree() from erasing a newly spawned Player with the same peer_id.
+	if expected_node != null and _active_players[peer_id] != expected_node:
+		return
+	_active_players.erase(peer_id)
+	player_unregistered.emit(peer_id)
+
+
+func clear_active_players() -> void:
+	_active_players.clear()
 
 
 func get_player(peer_id: int) -> Node:
-	return _active_players.get(peer_id, null)
+	var node: Variant = _active_players.get(peer_id, null)
+	if node != null and not is_instance_valid(node):
+		_active_players.erase(peer_id)
+		return null
+	return node
 
 
 func get_all_players() -> Array:
-	return _active_players.values()
+	var valid: Array = []
+	for pid in _active_players.keys():
+		var p: Variant = _active_players[pid]
+		if is_instance_valid(p):
+			valid.append(p)
+		else:
+			_active_players.erase(pid)
+	return valid
 
 
 func get_local_player() -> Node:
 	var local_id := multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
-	return _active_players.get(local_id, null)
+	return get_player(local_id)

@@ -93,8 +93,10 @@ func spawn_player(peer_id: int, team_id: int = 0) -> PlayerController:
 		return null
 	player.peer_id = peer_id
 	player.name = "Player_%d" % peer_id
-	add_child(player)
 	player.global_transform = get_spawn_transform(team_id, avoid)
+	add_child(player)
+	if player.camera_rig != null:
+		player.camera_rig.snap_to_target()
 	return player
 
 

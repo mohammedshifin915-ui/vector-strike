@@ -9,6 +9,7 @@ signal reload_finished
 signal shot_fired(hit_actor: bool)
 
 @export var weapon_loadout: Array[WeaponData] = []
+@export var infinite_reserve: bool = false
 
 var _current_index: int = 0
 var _mag_ammo: Array[int] = []
@@ -148,9 +149,12 @@ func _finish_reload() -> void:
 	if w == null:
 		return
 	var needed := w.magazine_size - _mag_ammo[_current_index]
-	var take := mini(needed, _reserve_ammo[_current_index])
-	_mag_ammo[_current_index] += take
-	_reserve_ammo[_current_index] -= take
+	if infinite_reserve:
+		_mag_ammo[_current_index] = w.magazine_size
+	else:
+		var take := mini(needed, _reserve_ammo[_current_index])
+		_mag_ammo[_current_index] += take
+		_reserve_ammo[_current_index] -= take
 	ammo_changed.emit(get_current_mag(), get_current_reserve())
 	reload_finished.emit()
 

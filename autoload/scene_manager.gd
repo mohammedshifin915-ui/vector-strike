@@ -22,6 +22,8 @@ func change_scene(scene_path: String) -> Error:
 		return ERR_FILE_NOT_FOUND
 
 	_is_transitioning = true
+	InputManager.reset_inputs()
+	PlayerManager.clear_active_players()
 	scene_changing.emit(scene_path)
 	get_tree().paused = false
 

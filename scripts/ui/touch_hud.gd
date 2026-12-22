@@ -79,6 +79,14 @@ func _ready() -> void:
 		_bind_player(existing as PlayerController)
 
 
+func _exit_tree() -> void:
+	if GameStateManager.pause_toggled.is_connected(_on_pause_toggled):
+		GameStateManager.pause_toggled.disconnect(_on_pause_toggled)
+	if PlayerManager.player_registered.is_connected(_on_player_registered):
+		PlayerManager.player_registered.disconnect(_on_player_registered)
+	InputManager.reset_inputs()
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
@@ -200,11 +208,11 @@ func _on_restart_pressed() -> void:
 	InputManager.reset_inputs()
 	GameStateManager.set_paused(false)
 	GameStateManager.transition_to(GameStateManager.State.PLAYING_OFFLINE)
-	await SceneManager.reload_current_scene()
+	SceneManager.reload_current_scene()
 
 
 func _on_main_menu_pressed() -> void:
 	InputManager.reset_inputs()
 	GameStateManager.set_paused(false)
 	GameStateManager.transition_to(GameStateManager.State.MAIN_MENU)
-	await SceneManager.change_scene(MAIN_MENU_SCENE)
+	SceneManager.change_scene(MAIN_MENU_SCENE)
