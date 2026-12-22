@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-22  
 **Engine:** Godot `4.8.stable.official.6b1d9928d`  
-**Status:** Phase 1 Core Foundation Implemented & Headless-Validated
+**Status:** Phase 1 Complete (Headless-Validated, Android Debug APK Built & User-Tested, Supabase Data API Verified)
 
 ---
 
@@ -37,7 +37,11 @@ The Phase 1 debug APK was manually installed and tested on a physical Android de
 
 *Note: These results reflect user-confirmed manual functional testing, not automated FPS or thermal benchmarks.*
 
-## 3. Known Blockers & Unverified Items
+## 3. Supabase Data API Verification (`ryvfhhszpvigezxzvkll`)
 
-1. **Supabase Data API Schema Exposure (Unverified):** `vector_strike` schema exposure on `ryvfhhszpvigezxzvkll` (`https://ryvfhhszpvigezxzvkll.supabase.co`) has not been verified as enabled in the Supabase Dashboard Data API settings.
-2. **Automated On-Device Profiling:** Automated FPS, memory, and thermal benchmarks on target Android hardware have not yet been executed.
+- **Schema Exposure Confirmed:** Read-only REST check to `https://ryvfhhszpvigezxzvkll.supabase.co/rest/v1/player_profiles?select=id&limit=1` with `Accept-Profile: vector_strike` and the publishable key no longer returns `406 PGRST106`.
+- **Expected Access Control Verified:** Unauthenticated request returns `HTTP 401` (`PostgREST; error=42501: permission denied for schema vector_strike`), confirming `vector_strike` is exposed to PostgREST while `anon` access remains blocked and `authenticated`-only RLS/grants are enforced.
+
+## 4. Remaining Deferred Items (Phase 2+)
+
+1. **Automated On-Device Profiling:** Automated FPS, memory, and thermal benchmarks on target Android hardware are planned for Phase 2+.
