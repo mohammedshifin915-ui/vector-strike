@@ -14,9 +14,11 @@
 3. **Object Pooling (`scripts/core/object_pool.gd` & `AudioManager`):**
    - Pre-allocates `AudioStreamPlayer` (8) and `AudioStreamPlayer3D` (12) nodes.
    - Generic `ObjectPool` ready for Phase 2 projectiles, muzzle flashes, and impact effects.
-4. **Landscape Orientation & Stretch:**
+4. **Landscape Orientation, Stretch & Export Configuration:**
    - `window/handheld/orientation="landscape"`
    - `window/stretch/mode="canvas_items"`, `window/stretch/aspect="expand"` for responsive aspect ratios across modern Android phones/tablets.
+   - `rendering/textures/vram_compression/import_etc2_astc=true` enabled in `project.godot`.
+   - `export_presets.cfg` targets `arm64-v8a`, `minSdkVersion=24`, `targetSdkVersion=36`, immersive mode, and `com.vectorstrike.game`.
 
 ## 3. Phase 2+ Guidelines
 - Use baked lightmaps (`LightmapGI`) for static arena geometry and limit dynamic shadow casters.

@@ -14,10 +14,10 @@
 - **Android Touch Controls:** Implemented multi-touch `VirtualJoystick`, `TouchLookArea`, and `TouchHUD` (`scenes/ui/touch_hud.tscn`) designed for landscape gameplay.
 - **Dedicated Server & Bot Foundations:** Implemented `DedicatedServerManager`, `ClientNetworkManager`, `NetworkProtocol`, `MatchManager`, and offline AI (`BotConfig`, `BotPerception`, `BotController`).
 - **Supabase Backend:** Authored reviewed SQL migrations (`supabase/migrations/`) in an isolated `vector_strike` schema with RLS, storage policies, and `SupabaseClient` / `MatchmakingService`.
-- **Arena & Entry Scene:** Created `scenes/main/main.tscn` and `scenes/maps/arena_prototype.tscn` and configured `project.godot`.
+- **Arena & Entry Scene:** Created `scenes/main/main.tscn` and `scenes/maps/arena_prototype.tscn` and configured `project.godot` (including `import_etc2_astc=true` for Android).
+- **Android Export & Debug APK:** Installed official Godot `4.8-stable` export templates, Android SDK `build-tools/36.1.0` and `platforms/android-36`, configured `export_presets.cfg` (`com.vectorstrike.game`), and built/signed `build/android/vector_strike_debug.apk` (`27,637,357` bytes, `arm64-v8a`, `minSdkVersion=24`, `targetSdkVersion=36`).
 
 ## 2. Known Blockers & Untested Items
 
-1. **Android Export Templates Missing:** `%APPDATA%\Godot\export_templates` is empty; no APK/AAB build was run or claimed.
-2. **No Physical Android Device Test:** Touch controls and 60/30 FPS mobile performance have not yet been tested on physical Android hardware.
-3. **Supabase Data API Exposure:** Custom schema `vector_strike` is deployed on project `ryvfhhszpvigezxzvkll` (`https://ryvfhhszpvigezxzvkll.supabase.co`); ensure `vector_strike` is added to the exposed schemas list in Supabase Data API settings if querying via PostgREST.
+1. **Supabase Data API Schema Exposure:** `https://ryvfhhszpvigezxzvkll.supabase.co/rest/v1/` currently exposes `public, graphql_public` (`PGRST106` for `vector_strike`). Add `vector_strike` to Exposed Schemas in the Supabase Dashboard (`ryvfhhszpvigezxzvkll` -> API Settings).
+2. **No Physical Android Device Test:** `adb devices -l` reported no connected device; touch controls and on-device FPS/thermal behavior remain untested on physical Android hardware.
