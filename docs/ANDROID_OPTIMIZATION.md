@@ -20,7 +20,11 @@
    - `rendering/textures/vram_compression/import_etc2_astc=true` enabled in `project.godot`.
    - `export_presets.cfg` targets `arm64-v8a`, `minSdkVersion=24`, `targetSdkVersion=36`, immersive mode, and `com.vectorstrike.game`.
 
-## 3. Phase 2+ Guidelines
+## 3. Phase 1 Physical Device Observations (User-Confirmed Manual Test)
+- **Qualitative Performance:** User-confirmed gameplay responsiveness on a physical Android device was **VERY SMOOTH**, with **no noticeable lag or stuttering** and **no major functional problems** reported across movement, camera look, jump, and pause controls.
+- **Benchmark Distinction:** No automated FPS, frame-time, or thermal benchmarks have been captured yet; quantitative profiling remains planned for Phase 2+.
+
+## 4. Phase 2+ Guidelines
 - Use baked lightmaps (`LightmapGI`) for static arena geometry and limit dynamic shadow casters.
 - Configure `GeometryInstance3D` LOD ranges and `OccluderInstance3D` for large arenas.
 - Compress mobile textures with ETC2/ASTC and cap arena texture resolution appropriately.
