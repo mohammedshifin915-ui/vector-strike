@@ -1,14 +1,23 @@
 # VECTOR STRIKE — Supabase Backend Architecture
 
-## 1. Environment Audit & Isolation Decision
+## 1. Dedicated Supabase Project
 
-During Phase 1 inspection, the connected Supabase organization (`Relay one`) contained one active project: `Relayone` (`krexutburuylfivlkkip`), which hosts 59 tables for a separate messaging application.
+VECTOR STRIKE uses its own dedicated Supabase project under the `Relay one` organization:
+- **Project Name:** `vector stricke`
+- **Project Reference:** `ryvfhhszpvigezxzvkll`
+- **Project URL:** `https://ryvfhhszpvigezxzvkll.supabase.co`
+- **Region:** `eu-central-1`
 
-To prevent any destructive changes or table collisions (such as overwriting `public.profiles`), **no DDL was executed against `Relayone`'s `public` schema**. Instead, all VECTOR STRIKE database objects are authored in reviewed migrations under `supabase/migrations/` using an isolated `vector_strike` schema.
+The legacy `Relayone` project (`krexutburuylfivlkkip`) is **never** modified or targeted by VECTOR STRIKE.
 
 ---
 
 ## 2. Schema & Security Design (`supabase/migrations/`)
+
+### Applied Migrations
+1. `20261222000001_vector_strike_foundation.sql` — `vector_strike` schema, 6 tables, RLS policies, and `leaderboard` view.
+2. `20261222000002_vector_strike_storage.sql` — `vs-avatars` storage bucket and owner-scoped `SELECT`/`INSERT`/`UPDATE` policies.
+3. `20261222000003_vector_strike_grants_and_indexes.sql` — Least-privilege `authenticated` grants and covering foreign key indexes.
 
 ### Tables (`20261222000001_vector_strike_foundation.sql`)
 - `vector_strike.player_profiles`: Player identity (`id` -> `auth.users(id)`, `username`, `display_name`, `avatar_path`).

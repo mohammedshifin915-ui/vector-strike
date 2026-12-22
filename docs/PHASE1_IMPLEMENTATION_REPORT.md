@@ -20,4 +20,4 @@
 
 1. **Android Export Templates Missing:** `%APPDATA%\Godot\export_templates` is empty; no APK/AAB build was run or claimed.
 2. **No Physical Android Device Test:** Touch controls and 60/30 FPS mobile performance have not yet been tested on physical Android hardware.
-3. **Supabase Deployment Deferred:** Connected Supabase project `Relayone` belongs to another app; migrations are ready in `supabase/migrations/` awaiting a dedicated VECTOR STRIKE Supabase project or approval to deploy `vector_strike` schema.
+3. **Supabase Data API Exposure:** Custom schema `vector_strike` is deployed on project `ryvfhhszpvigezxzvkll` (`https://ryvfhhszpvigezxzvkll.supabase.co`); ensure `vector_strike` is added to the exposed schemas list in Supabase Data API settings if querying via PostgREST.
