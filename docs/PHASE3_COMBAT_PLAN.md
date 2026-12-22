@@ -20,5 +20,7 @@
    - `CombatManager` / `WeaponController`: Client requests shot with origin/direction; authoritative server/host validates line-of-sight & hit raycast on `PhysicsDirectSpaceState3D` (never trusting client-submitted damage values in multiplayer), applies damage, emits hit feedback, and triggers respawn at `ArenaMap` `SpawnPoint`.
 4. **Mobile Shooter Touch HUD (`scenes/ui/touch_hud.tscn`):**
    - Left virtual joystick, right look region, dedicated **FIRE**, **AIM**, **RELOAD**, **JUMP**, **SWITCH WEAPON** (`1/2/3` cycle + weapon/ammo readout), **HP bar**, **Hitmarker**, and **Pause**.
-5. **Offline Training Bots (`scripts/bots/`):**
-   - Uses `NavigationAgent3D` on DUSTYARD's `NavigationRegion3D`, `BotPerception` raycast detection, `WeaponController` + `HealthComponent` combat & respawn loop.
+## 3. Gameplay Controls, Pause & Respawn Polish
+- **Touch Isolation (`autoload/input_manager.gd`, `scenes/ui/touch_hud.tscn`):** Synthetic touch-emulated mouse events (`DEVICE_ID_EMULATION`) and Android mouse events are ignored for firing/aiming; `TopLeftGuard`, `VirtualJoystick`, and `TouchLookArea` consume all non-button touches so only the dedicated `FIRE` button fires.
+- **Pause & Main Menu (`scripts/ui/touch_hud.gd`, `scenes/ui/main_menu.tscn`):** `TouchHUD` runs with `PROCESS_MODE_ALWAYS` and presents a `PauseOverlay` (`RESUME`, `RESTART MATCH`, `MAIN MENU`).
+- **Training Balance & Respawn (`resources/weapons/weapon_bot_rifle.tres`, `scripts/combat/health_component.gd`):** Bots use `weapon_bot_rifle.tres` (`10` dmg, `0.75s` burst cadence with aim jitter); players receive `2.5s` respawn protection, a `DeathOverlay` countdown, and `ThirdPersonCamera.snap_to_target()` on respawn.

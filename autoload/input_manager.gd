@@ -23,8 +23,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if GameStateManager.is_dedicated_server:
 		return
 
+	# Never treat touch-emulated mouse events (device == -1) or Android touches as desktop mouse fire/aim.
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		if mb.device == InputEvent.DEVICE_ID_EMULATION or OS.has_feature("android"):
+			return
 		if mb.button_index == MOUSE_BUTTON_RIGHT:
 			_mouse_look_active = mb.pressed
 			_aim_held = mb.pressed
@@ -32,6 +35,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			set_touch_fire(mb.pressed)
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
+		if mm.device == InputEvent.DEVICE_ID_EMULATION or OS.has_feature("android"):
+			return
 		if _mouse_look_active or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_mouse_look_delta += mm.relative
 	elif event is InputEventKey:
@@ -45,10 +50,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func set_touch_move(direction: Vector2) -> void:
 	var deadzone := float(ConfigManager.get_value("controls", "touch_joystick_deadzone", 0.12))
-	if direction.length() < deadzone:
+	var mag := direction.length()
+	if mag <= deadzone:
 		_touch_move = Vector2.ZERO
 	else:
-		_touch_move = direction.limit_length(1.0)
+		var rescaled := clampf((mag - deadzone) / maxf(0.001, 1.0 - deadzone), 0.0, 1.0)
+		_touch_move = direction.normalized() * rescaled
 
 
 func add_touch_look_delta(delta: Vector2) -> void:
@@ -83,6 +90,9 @@ func trigger_touch_weapon_switch() -> void:
 
 
 func get_move_vector() -> Vector2:
+	if _touch_move.length_squared() > 0.0001:
+		return _touch_move
+
 	var keyboard_move := Vector2.ZERO
 	if InputMap.has_action("move_left") and InputMap.has_action("move_right") \
 			and InputMap.has_action("move_forward") and InputMap.has_action("move_backward"):
@@ -92,8 +102,6 @@ func get_move_vector() -> Vector2:
 		var y := float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
 		keyboard_move = Vector2(x, y).limit_length(1.0)
 
-	if _touch_move.length_squared() > 0.001:
-		return _touch_move
 	return keyboard_move
 
 
@@ -146,7 +154,10 @@ func reset_inputs() -> void:
 	_mouse_look_delta = Vector2.ZERO
 	_jump_queued = false
 	_jump_held = false
-	_fire_held = false
+	if _fire_held:
+		_fire_held = false
+		fire_state_changed.emit(false)
 	_aim_held = false
 	_reload_queued = false
 	_switch_queued = false
+	_mouse_look_active = false

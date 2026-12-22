@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/weapons/assault_rifle.glb" id="2_model"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx_rifle.wav" id="3_fire"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx_reload.wav" id="4_reload"]
+
+[resource]
+script = ExtResource("1_script")
+weapon_id = "bot_rifle"
+display_name = "BOT CARBINE"
+weapon_type = 0
+damage = 10.0
+fire_rate = 3.0
+magazine_size = 24
+starting_reserve = 240
+reload_time = 2.0
+max_range = 55.0
+pellet_count = 1
+spread_deg = 4.5
+is_automatic = true
+model_scene = ExtResource("2_model")
+model_scale = Vector3(0.45, 0.45, 0.45)
+model_offset = Vector3(0, 0.04, -0.12)
+model_rotation_deg = Vector3(0, 90, 0)
+fire_sfx = ExtResource("3_fire")
+reload_sfx = ExtResource("4_reload")

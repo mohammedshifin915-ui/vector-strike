@@ -111,8 +111,9 @@ func _drive_combat(delta: float) -> void:
 		return
 	_fire_timer -= delta
 	if _fire_timer <= 0.0:
-		_fire_timer = 0.42
-		var aim_pos := _current_target.global_position + Vector3(0.0, 1.25, 0.0)
+		_fire_timer = 0.75
+		var jitter := Vector3(randf_range(-0.35, 0.35), randf_range(-0.15, 0.25), randf_range(-0.35, 0.35))
+		var aim_pos := _current_target.global_position + Vector3(0.0, 1.25, 0.0) + jitter
 		_body.fire_at_target(aim_pos)
 
 

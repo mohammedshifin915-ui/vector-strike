@@ -1,8 +1,9 @@
 class_name TouchHUD
 extends CanvasLayer
-## VECTOR STRIKE Android landscape HUD: touch controls, weapon/ammo, HP, and hitmarker.
+## VECTOR STRIKE Android landscape HUD: touch controls, pause menu, death/respawn UI.
 
 const HITMARKER_SFX := preload("res://assets/audio/sfx_hitmarker.wav")
+const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 
 @onready var fps_label: Label = $Root/TopBar/FPSLabel
 @onready var hp_bar: ProgressBar = $Root/TopLeftStatus/HealthBar
@@ -11,6 +12,11 @@ const HITMARKER_SFX := preload("res://assets/audio/sfx_hitmarker.wav")
 @onready var ammo_label: Label = $Root/WeaponPanel/AmmoLabel
 @onready var hitmarker: Label = $Root/Crosshair/Hitmarker
 
+@onready var joystick: Control = $Root/VirtualJoystick
+@onready var look_area: Control = $Root/TouchLookArea
+@onready var right_controls: Control = $Root/RightControls
+@onready var crosshair: Control = $Root/Crosshair
+
 @onready var jump_button: Button = $Root/RightControls/JumpButton
 @onready var fire_button: Button = $Root/RightControls/FireButton
 @onready var aim_button: Button = $Root/RightControls/AimButton
@@ -18,11 +24,20 @@ const HITMARKER_SFX := preload("res://assets/audio/sfx_hitmarker.wav")
 @onready var switch_button: Button = $Root/RightControls/SwitchButton
 @onready var pause_button: Button = $Root/TopBar/PauseButton
 
+@onready var pause_overlay: Control = $Root/PauseOverlay
+@onready var resume_button: Button = $Root/PauseOverlay/Panel/VBox/ResumeButton
+@onready var restart_button: Button = $Root/PauseOverlay/Panel/VBox/RestartButton
+@onready var main_menu_button: Button = $Root/PauseOverlay/Panel/VBox/MainMenuButton
+
+@onready var death_overlay: Control = $Root/DeathOverlay
+@onready var respawn_label: Label = $Root/DeathOverlay/Panel/VBox/RespawnLabel
+
 var _bound_player: PlayerController
 var _hitmarker_timer: float = 0.0
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	if GameStateManager.is_dedicated_server:
 		visible = false
 		return
@@ -43,9 +58,21 @@ func _ready() -> void:
 	if pause_button != null:
 		pause_button.pressed.connect(_on_pause_pressed)
 
+	if resume_button != null:
+		resume_button.pressed.connect(_on_resume_pressed)
+	if restart_button != null:
+		restart_button.pressed.connect(_on_restart_pressed)
+	if main_menu_button != null:
+		main_menu_button.pressed.connect(_on_main_menu_pressed)
+
+	if pause_overlay != null:
+		pause_overlay.visible = false
+	if death_overlay != null:
+		death_overlay.visible = false
 	if hitmarker != null:
 		hitmarker.visible = false
 
+	GameStateManager.pause_toggled.connect(_on_pause_toggled)
 	PlayerManager.player_registered.connect(_on_player_registered)
 	var existing := PlayerManager.get_local_player()
 	if existing is PlayerController:
@@ -61,6 +88,9 @@ func _process(delta: float) -> void:
 		_hitmarker_timer -= delta
 		if _hitmarker_timer <= 0.0 and hitmarker != null:
 			hitmarker.visible = false
+	if death_overlay != null and death_overlay.visible and _bound_player != null and respawn_label != null:
+		var rem := _bound_player.get_respawn_remaining()
+		respawn_label.text = "Respawning in %.1fs..." % rem
 
 
 func _on_player_registered(_peer_id: int, player_node: Node) -> void:
@@ -75,6 +105,8 @@ func _bind_player(player: PlayerController) -> void:
 
 	if player.health_component != null:
 		player.health_component.health_changed.connect(_on_health_changed)
+		player.health_component.died.connect(_on_player_died)
+		player.health_component.respawned.connect(_on_player_respawned)
 		_on_health_changed(player.health_component.current_health, player.health_component.max_health)
 
 	if player.weapon_controller != null:
@@ -87,12 +119,37 @@ func _bind_player(player: PlayerController) -> void:
 			_on_weapon_switched(w, player.weapon_controller.get_current_mag(), player.weapon_controller.get_current_reserve())
 
 
+func _set_gameplay_controls_visible(show_controls: bool) -> void:
+	if joystick != null:
+		joystick.visible = show_controls
+	if look_area != null:
+		look_area.visible = show_controls
+	if right_controls != null:
+		right_controls.visible = show_controls
+	if crosshair != null:
+		crosshair.visible = show_controls
+
+
 func _on_health_changed(current: float, maximum: float) -> void:
 	if hp_bar != null:
 		hp_bar.max_value = maximum
 		hp_bar.value = current
 	if hp_label != null:
 		hp_label.text = "HP %d" % int(ceilf(current))
+
+
+func _on_player_died(_victim_id: int, _attacker_id: int) -> void:
+	InputManager.reset_inputs()
+	_set_gameplay_controls_visible(false)
+	if death_overlay != null:
+		death_overlay.visible = true
+
+
+func _on_player_respawned() -> void:
+	if death_overlay != null:
+		death_overlay.visible = false
+	if GameStateManager.current_state != GameStateManager.State.PAUSED:
+		_set_gameplay_controls_visible(true)
 
 
 func _on_weapon_switched(weapon_data: WeaponData, mag: int, reserve: int) -> void:
@@ -120,5 +177,34 @@ func _on_shot_fired(hit_actor: bool) -> void:
 
 
 func _on_pause_pressed() -> void:
-	var should_pause := GameStateManager.current_state != GameStateManager.State.PAUSED
-	GameStateManager.set_paused(should_pause)
+	if GameStateManager.current_state == GameStateManager.State.PAUSED:
+		_on_resume_pressed()
+	else:
+		InputManager.reset_inputs()
+		GameStateManager.set_paused(true)
+
+
+func _on_pause_toggled(is_paused: bool) -> void:
+	if pause_overlay != null:
+		pause_overlay.visible = is_paused
+	var is_dead := _bound_player != null and _bound_player.health_component != null and _bound_player.health_component.is_dead
+	_set_gameplay_controls_visible(not is_paused and not is_dead)
+
+
+func _on_resume_pressed() -> void:
+	InputManager.reset_inputs()
+	GameStateManager.set_paused(false)
+
+
+func _on_restart_pressed() -> void:
+	InputManager.reset_inputs()
+	GameStateManager.set_paused(false)
+	GameStateManager.transition_to(GameStateManager.State.PLAYING_OFFLINE)
+	await SceneManager.reload_current_scene()
+
+
+func _on_main_menu_pressed() -> void:
+	InputManager.reset_inputs()
+	GameStateManager.set_paused(false)
+	GameStateManager.transition_to(GameStateManager.State.MAIN_MENU)
+	await SceneManager.change_scene(MAIN_MENU_SCENE)

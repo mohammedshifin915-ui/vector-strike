@@ -149,6 +149,10 @@ func play_death() -> void:
 
 func reset_alive() -> void:
 	_is_dead = false
+	visible = true
+	if _model_root != null:
+		_model_root.visible = true
+		_model_root.position = Vector3.ZERO
 	if _state_machine != null:
 		_state_machine.start("Locomotion")
 

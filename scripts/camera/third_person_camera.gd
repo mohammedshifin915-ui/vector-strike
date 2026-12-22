@@ -33,6 +33,14 @@ func get_yaw() -> float:
 	return _yaw
 
 
+func snap_to_target() -> void:
+	var parent_node := get_parent() as Node3D
+	if parent_node != null:
+		global_position = parent_node.global_position + Vector3(0.0, 1.5, 0.0)
+		_yaw = parent_node.rotation.y
+		rotation.y = _yaw
+
+
 func _process(delta: float) -> void:
 	if not _is_active or GameStateManager.is_dedicated_server:
 		return

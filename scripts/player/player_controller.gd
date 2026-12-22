@@ -205,20 +205,33 @@ func _on_reload_started(_duration: float) -> void:
 		visual_root.play_reload()
 
 
+func get_respawn_remaining() -> float:
+	return maxf(0.0, _respawn_timer)
+
+
 func _on_died(_victim_id: int, _attacker_id: int) -> void:
 	velocity = Vector3.ZERO
 	_respawn_timer = health_component.respawn_delay if health_component != null else 3.0
+	if is_local_controlled():
+		InputManager.reset_inputs()
 	if visual_root != null:
 		visual_root.play_death()
 
 
 func _respawn() -> void:
+	velocity = Vector3.ZERO
 	var arena := get_tree().current_scene
 	if arena != null and arena.has_method("get_spawn_transform"):
-		global_transform = arena.call("get_spawn_transform", 0, [])
+		var avoid: Array[Vector3] = []
+		for other in PlayerManager.get_all_players():
+			if other != self and other is Node3D:
+				avoid.append((other as Node3D).global_position)
+		global_transform = arena.call("get_spawn_transform", 0, avoid)
 	if health_component != null:
 		health_component.reset_health()
 	if weapon_controller != null:
 		weapon_controller.reset_ammo()
 	if visual_root != null:
 		visual_root.reset_alive()
+	if camera_rig != null:
+		camera_rig.snap_to_target()

@@ -7,7 +7,12 @@ var _last_position: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_PASS
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not visible:
+		_touch_index = -1
 
 
 func _gui_input(event: InputEvent) -> void:
