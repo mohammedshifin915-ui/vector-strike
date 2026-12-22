@@ -1,0 +1,43 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Material" path="res://resources/materials/dustyard/mat_weathered_steel.tres" id="1_steel"]
+[ext_resource type="Material" path="res://resources/materials/dustyard/mat_hazard_yellow.tres" id="2_yellow"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gen"]
+size = Vector3(4.6, 3.0, 2.8)
+
+[sub_resource type="BoxMesh" id="BoxMesh_base"]
+size = Vector3(4.6, 2.2, 2.8)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_turbine"]
+top_radius = 0.75
+bottom_radius = 0.75
+height = 3.8
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_trim"]
+size = Vector3(4.66, 0.22, 2.86)
+
+[node name="GeneratorUnit" type="StaticBody3D"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+shape = SubResource("BoxShape3D_gen")
+
+[node name="HousingMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+material_override = ExtResource("1_steel")
+mesh = SubResource("BoxMesh_base")
+
+[node name="TurbineDrum" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 2.45, 0)
+material_override = ExtResource("1_steel")
+mesh = SubResource("CylinderMesh_turbine")
+visibility_range_end = 75.0
+
+[node name="SafetyTrim" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+material_override = ExtResource("2_yellow")
+mesh = SubResource("BoxMesh_trim")
+visibility_range_end = 60.0

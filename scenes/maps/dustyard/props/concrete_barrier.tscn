@@ -1,0 +1,30 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Material" path="res://resources/materials/dustyard/mat_concrete_yard.tres" id="1_conc"]
+[ext_resource type="Material" path="res://resources/materials/dustyard/mat_hazard_yellow.tres" id="2_yellow"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_bar"]
+size = Vector3(3.2, 1.15, 0.7)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bar"]
+size = Vector3(3.2, 1.15, 0.7)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cap"]
+size = Vector3(3.22, 0.14, 0.72)
+
+[node name="ConcreteBarrier" type="StaticBody3D"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.575, 0)
+shape = SubResource("BoxShape3D_bar")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.575, 0)
+material_override = ExtResource("1_conc")
+mesh = SubResource("BoxMesh_bar")
+
+[node name="TopStripe" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.08, 0)
+material_override = ExtResource("2_yellow")
+mesh = SubResource("BoxMesh_cap")
+visibility_range_end = 55.0

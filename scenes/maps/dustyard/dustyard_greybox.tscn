@@ -1,0 +1,44 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/maps/arena_map.gd" id="1_map"]
+[ext_resource type="Script" path="res://scripts/maps/spawn_point.gd" id="2_spawn"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(120, 1, 100)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+size = Vector3(120, 1, 100)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_greybox"]
+albedo_color = Color(0.56, 0.52, 0.45, 1)
+roughness = 0.9
+
+[node name="DustyardGreybox" type="Node3D"]
+script = ExtResource("1_map")
+spawn_local_player_on_ready = false
+
+[node name="Ground" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("BoxShape3D_ground")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ground"]
+material_override = SubResource("StandardMaterial3D_greybox")
+mesh = SubResource("BoxMesh_ground")
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+
+[node name="Spawn_Warehouse" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -38, 0, -18)
+script = ExtResource("2_spawn")
+spawn_id = "sp_warehouse_1"
+zone_name = "Warehouse Zone"
+team_id = 1
+
+[node name="Spawn_LoadingDock" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 38, 1.6, 20)
+script = ExtResource("2_spawn")
+spawn_id = "sp_dock_1"
+zone_name = "Loading Dock"
+team_id = 2

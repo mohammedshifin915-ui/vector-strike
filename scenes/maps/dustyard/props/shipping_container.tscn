@@ -1,0 +1,36 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Material" path="res://resources/materials/dustyard/mat_container_teal.tres" id="1_body"]
+[ext_resource type="Material" path="res://resources/materials/dustyard/mat_weathered_steel.tres" id="2_trim"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_cont"]
+size = Vector3(6.0, 2.7, 2.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cont"]
+size = Vector3(6.0, 2.7, 2.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rib"]
+size = Vector3(0.22, 2.74, 2.56)
+
+[node name="ShippingContainer" type="StaticBody3D"]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+shape = SubResource("BoxShape3D_cont")
+
+[node name="BodyMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+material_override = ExtResource("1_body")
+mesh = SubResource("BoxMesh_cont")
+
+[node name="RibWest" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.85, 1.35, 0)
+material_override = ExtResource("2_trim")
+mesh = SubResource("BoxMesh_rib")
+visibility_range_end = 70.0
+
+[node name="RibEast" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.85, 1.35, 0)
+material_override = ExtResource("2_trim")
+mesh = SubResource("BoxMesh_rib")
+visibility_range_end = 70.0

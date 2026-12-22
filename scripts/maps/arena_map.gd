@@ -1,0 +1,86 @@
+class_name ArenaMap
+extends Node3D
+## Manages map metadata, spawn point selection, and local/offline player spawning.
+
+signal map_ready(map_id: String)
+
+const SpawnPointScript := preload("res://scripts/maps/spawn_point.gd")
+
+@export var map_id: String = "arena_01"
+@export var map_display_name: String = "DUSTYARD"
+@export var player_scene: PackedScene
+@export var spawn_local_player_on_ready: bool = true
+
+@onready var spawn_container: Node3D = get_node_or_null("SpawnPoints")
+
+var _spawn_points: Array[Marker3D] = []
+
+
+func _ready() -> void:
+	_collect_spawn_points()
+
+	if spawn_local_player_on_ready and not GameStateManager.is_dedicated_server:
+		if PlayerManager.get_local_player() == null and player_scene != null:
+			spawn_player(1, 0)
+
+	map_ready.emit(map_id)
+
+
+func get_spawn_points(team_id: int = 0) -> Array[Marker3D]:
+	if team_id == 0:
+		return _spawn_points
+	var filtered: Array[Marker3D] = []
+	for sp in _spawn_points:
+		if int(sp.get("team_id")) == team_id or int(sp.get("team_id")) == 0:
+			filtered.append(sp)
+	return filtered if not filtered.is_empty() else _spawn_points
+
+
+func get_spawn_transform(team_id: int = 0, avoid_positions: Array[Vector3] = []) -> Transform3D:
+	var candidates := get_spawn_points(team_id)
+	if candidates.is_empty():
+		return Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5, 0.0))
+
+	if avoid_positions.is_empty():
+		var idx := randi() % candidates.size()
+		return candidates[idx].call("get_safe_spawn_transform")
+
+	var best_spawn: Marker3D = candidates[0]
+	var best_min_dist := -1.0
+	for sp in candidates:
+		var min_dist := INF
+		for pos in avoid_positions:
+			min_dist = minf(min_dist, sp.global_position.distance_squared_to(pos))
+		if min_dist > best_min_dist:
+			best_min_dist = min_dist
+			best_spawn = sp
+	return best_spawn.call("get_safe_spawn_transform")
+
+
+func spawn_player(peer_id: int, team_id: int = 0) -> PlayerController:
+	if player_scene == null:
+		push_warning("ArenaMap: player_scene is not assigned.")
+		return null
+
+	var avoid: Array[Vector3] = []
+	for existing in PlayerManager.get_all_players():
+		if existing is Node3D:
+			avoid.append((existing as Node3D).global_position)
+
+	var player := player_scene.instantiate() as PlayerController
+	if player == null:
+		return null
+	player.peer_id = peer_id
+	player.name = "Player_%d" % peer_id
+	add_child(player)
+	player.global_transform = get_spawn_transform(team_id, avoid)
+	return player
+
+
+func _collect_spawn_points() -> void:
+	_spawn_points.clear()
+	if spawn_container == null:
+		return
+	for child in spawn_container.get_children():
+		if is_instance_of(child, SpawnPointScript):
+			_spawn_points.append(child as Marker3D)

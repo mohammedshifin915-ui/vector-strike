@@ -1,7 +1,7 @@
 extends Node
 ## Main entry point routing between dedicated server mode and Android/Desktop client.
 
-const ARENA_SCENE_PATH := "res://scenes/maps/arena_prototype.tscn"
+const ARENA_SCENE_PATH := "res://scenes/maps/dustyard/dustyard.tscn"
 
 var _server_manager: DedicatedServerManager
 

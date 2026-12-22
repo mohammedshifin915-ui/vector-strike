@@ -28,18 +28,28 @@ func _ready() -> void:
 		"res://scripts/bots/bot_config.gd",
 		"res://scripts/bots/bot_perception.gd",
 		"res://scripts/bots/bot_controller.gd",
+		"res://scripts/maps/spawn_point.gd",
+		"res://scripts/maps/arena_map.gd",
 	]
 
 	for path in required_scripts:
 		var res := ResourceLoader.load(path)
 		if res == null:
 			errors.append("Failed to load script: %s" % path)
+		elif res is GDScript and not (res as GDScript).can_instantiate():
+			errors.append("Script failed to compile: %s" % path)
 
 	var required_scenes := [
 		"res://scenes/main/main.tscn",
 		"res://scenes/player/player.tscn",
 		"res://scenes/ui/touch_hud.tscn",
 		"res://scenes/maps/arena_prototype.tscn",
+		"res://scenes/maps/dustyard/dustyard_greybox.tscn",
+		"res://scenes/maps/dustyard/dustyard.tscn",
+		"res://scenes/maps/dustyard/props/shipping_container.tscn",
+		"res://scenes/maps/dustyard/props/industrial_crate.tscn",
+		"res://scenes/maps/dustyard/props/generator_unit.tscn",
+		"res://scenes/maps/dustyard/props/concrete_barrier.tscn",
 	]
 
 	for scene_path in required_scenes:
@@ -51,6 +61,12 @@ func _ready() -> void:
 			if inst == null:
 				errors.append("Failed to instantiate scene: %s" % scene_path)
 			else:
+				if scene_path.ends_with("dustyard.tscn"):
+					var spawns := inst.get_node_or_null("SpawnPoints")
+					if spawns == null or spawns.get_child_count() < 10:
+						errors.append("DUSTYARD missing expected 10 SpawnPoints.")
+					if inst.get_node_or_null("NavigationRegion3D") == null:
+						errors.append("DUSTYARD missing NavigationRegion3D.")
 				inst.free()
 
 	if not NetworkProtocol.is_valid_move_input(Vector2(0.5, -0.5)):
