@@ -63,10 +63,23 @@ func _ready() -> void:
 			else:
 				if scene_path.ends_with("dustyard.tscn"):
 					var spawns := inst.get_node_or_null("SpawnPoints")
-					if spawns == null or spawns.get_child_count() < 10:
-						errors.append("DUSTYARD missing expected 10 SpawnPoints.")
-					if inst.get_node_or_null("NavigationRegion3D") == null:
+					if spawns == null or spawns.get_child_count() < 12:
+						errors.append("DUSTYARD missing expected 12 SpawnPoints.")
+					var nav_region := inst.get_node_or_null("NavigationRegion3D") as NavigationRegion3D
+					if nav_region == null:
 						errors.append("DUSTYARD missing NavigationRegion3D.")
+					else:
+						for zone_name in ["WarehouseZone", "ContainerYard", "CentralYard", "GeneratorStation", "LoadingDock", "PerimeterBounds"]:
+							if nav_region.get_node_or_null(zone_name) == null:
+								errors.append("DUSTYARD missing zone: %s" % zone_name)
+						var ground_mesh := nav_region.get_node_or_null("DesertGround/MeshInstance3D") as MeshInstance3D
+						if ground_mesh == null or not (ground_mesh.mesh is BoxMesh) or (ground_mesh.mesh as BoxMesh).size != Vector3(180, 1, 150):
+							errors.append("DUSTYARD ground size is not 180x150.")
+						add_child(inst)
+						nav_region.bake_navigation_mesh(false)
+						if nav_region.navigation_mesh == null or nav_region.navigation_mesh.get_polygon_count() == 0:
+							errors.append("DUSTYARD NavigationMesh baked 0 polygons.")
+						remove_child(inst)
 				inst.free()
 
 	if not NetworkProtocol.is_valid_move_input(Vector2(0.5, -0.5)):

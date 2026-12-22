@@ -1,4 +1,4 @@
-[gd_scene load_steps=46 format=3]
+[gd_scene load_steps=52 format=3]
 
 [ext_resource type="Script" path="res://scripts/maps/arena_map.gd" id="1_map"]
 [ext_resource type="Script" path="res://scripts/maps/spawn_point.gd" id="2_spawn"]
@@ -32,7 +32,7 @@ ambient_light_source = 3
 ambient_light_energy = 0.78
 fog_enabled = true
 fog_light_color = Color(0.82, 0.69, 0.52, 1)
-fog_density = 0.0045
+fog_density = 0.0038
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_dustyard"]
 agent_radius = 0.45
@@ -41,46 +41,52 @@ agent_max_climb = 0.45
 agent_max_slope = 45.0
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
-size = Vector3(120, 1, 100)
+size = Vector3(180, 1, 150)
 
 [sub_resource type="BoxMesh" id="BoxMesh_ground"]
-size = Vector3(120, 1, 100)
+size = Vector3(180, 1, 150)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_bound_ns"]
-size = Vector3(122, 8, 1.5)
+size = Vector3(183, 8, 1.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_bound_ns"]
-size = Vector3(122, 8, 1.5)
+size = Vector3(183, 8, 1.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_bound_ew"]
-size = Vector3(1.5, 8, 100)
+size = Vector3(1.5, 8, 150)
 
 [sub_resource type="BoxMesh" id="BoxMesh_bound_ew"]
-size = Vector3(1.5, 8, 100)
+size = Vector3(1.5, 8, 150)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_wh_wall_long"]
-size = Vector3(36, 6.5, 1)
+size = Vector3(50, 6.5, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_wh_wall_long"]
-size = Vector3(36, 6.5, 1)
+size = Vector3(50, 6.5, 1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_wh_wall_seg"]
-size = Vector3(1, 6.5, 22)
+size = Vector3(1, 6.5, 26)
 
 [sub_resource type="BoxMesh" id="BoxMesh_wh_wall_seg"]
-size = Vector3(1, 6.5, 22)
+size = Vector3(1, 6.5, 26)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_wh_roof"]
-size = Vector3(36, 0.6, 54)
+size = Vector3(50, 0.6, 76)
 
 [sub_resource type="BoxMesh" id="BoxMesh_wh_roof"]
-size = Vector3(36, 0.6, 54)
+size = Vector3(50, 0.6, 76)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_catwalk"]
-size = Vector3(6, 0.35, 30)
+size = Vector3(6, 0.35, 46)
 
 [sub_resource type="BoxMesh" id="BoxMesh_catwalk"]
-size = Vector3(6, 0.35, 30)
+size = Vector3(6, 0.35, 46)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_catwalk_bridge"]
+size = Vector3(16, 0.35, 4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_catwalk_bridge"]
+size = Vector3(16, 0.35, 4)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_ramp"]
 size = Vector3(4, 0.35, 10.5)
@@ -88,39 +94,45 @@ size = Vector3(4, 0.35, 10.5)
 [sub_resource type="BoxMesh" id="BoxMesh_ramp"]
 size = Vector3(4, 0.35, 10.5)
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_overpass"]
+size = Vector3(24, 0.35, 4.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_overpass"]
+size = Vector3(24, 0.35, 4.5)
+
 [sub_resource type="BoxShape3D" id="BoxShape3D_center_pad"]
-size = Vector3(14, 0.4, 14)
+size = Vector3(22, 0.4, 22)
 
 [sub_resource type="BoxMesh" id="BoxMesh_center_pad"]
-size = Vector3(14, 0.4, 14)
+size = Vector3(22, 0.4, 22)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_center_hub"]
-size = Vector3(5, 2.8, 5)
+size = Vector3(6, 2.8, 6)
 
 [sub_resource type="BoxMesh" id="BoxMesh_center_hub"]
-size = Vector3(5, 2.8, 5)
+size = Vector3(6, 2.8, 6)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_gen_deck"]
-size = Vector3(16, 0.35, 8)
+size = Vector3(26, 0.35, 8)
 
 [sub_resource type="BoxMesh" id="BoxMesh_gen_deck"]
-size = Vector3(16, 0.35, 8)
+size = Vector3(26, 0.35, 8)
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_pipe"]
-height = 24.0
+height = 36.0
 radius = 0.55
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_pipe"]
 top_radius = 0.55
 bottom_radius = 0.55
-height = 24.0
+height = 36.0
 radial_segments = 10
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_dock"]
-size = Vector3(26, 1.6, 44)
+size = Vector3(38, 1.6, 64)
 
 [sub_resource type="BoxMesh" id="BoxMesh_dock"]
-size = Vector3(26, 1.6, 44)
+size = Vector3(38, 1.6, 64)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_dock_ramp"]
 size = Vector3(6.5, 0.35, 6)
@@ -144,11 +156,11 @@ script = ExtResource("6_match")
 environment = SubResource("Environment_desert")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 32, 0)
+transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 38, 0)
 light_color = Color(1, 0.92, 0.8, 1)
 light_energy = 1.25
 shadow_enabled = true
-directional_shadow_max_distance = 75.0
+directional_shadow_max_distance = 85.0
 
 [node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
 navigation_mesh = SubResource("NavigationMesh_dustyard")
@@ -166,7 +178,7 @@ mesh = SubResource("BoxMesh_ground")
 [node name="PerimeterBounds" type="Node3D" parent="NavigationRegion3D"]
 
 [node name="WallNorth" type="StaticBody3D" parent="NavigationRegion3D/PerimeterBounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, -50.75)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, -75.75)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/PerimeterBounds/WallNorth"]
 shape = SubResource("BoxShape3D_bound_ns")
@@ -176,7 +188,7 @@ material_override = ExtResource("8_conc")
 mesh = SubResource("BoxMesh_bound_ns")
 
 [node name="WallSouth" type="StaticBody3D" parent="NavigationRegion3D/PerimeterBounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 50.75)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 75.75)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/PerimeterBounds/WallSouth"]
 shape = SubResource("BoxShape3D_bound_ns")
@@ -186,7 +198,7 @@ material_override = ExtResource("8_conc")
 mesh = SubResource("BoxMesh_bound_ns")
 
 [node name="WallWest" type="StaticBody3D" parent="NavigationRegion3D/PerimeterBounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -60.75, 4, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -90.75, 4, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/PerimeterBounds/WallWest"]
 shape = SubResource("BoxShape3D_bound_ew")
@@ -196,7 +208,7 @@ material_override = ExtResource("8_conc")
 mesh = SubResource("BoxMesh_bound_ew")
 
 [node name="WallEast" type="StaticBody3D" parent="NavigationRegion3D/PerimeterBounds"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60.75, 4, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 90.75, 4, 0)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/PerimeterBounds/WallEast"]
 shape = SubResource("BoxShape3D_bound_ew")
@@ -208,7 +220,7 @@ mesh = SubResource("BoxMesh_bound_ew")
 [node name="WarehouseZone" type="Node3D" parent="NavigationRegion3D"]
 
 [node name="WarehouseWallNorth" type="StaticBody3D" parent="NavigationRegion3D/WarehouseZone"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -38, 3.25, -43)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59, 3.25, -66)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/WarehouseZone/WarehouseWallNorth"]
 shape = SubResource("BoxShape3D_wh_wall_long")
@@ -218,7 +230,7 @@ material_override = ExtResource("9_steel")
 mesh = SubResource("BoxMesh_wh_wall_long")
 
 [node name="WarehouseWallEastN" type="StaticBody3D" parent="NavigationRegion3D/WarehouseZone"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.5, 3.25, -31.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -34.5, 3.25, -52)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/WarehouseZone/WarehouseWallEastN"]
 shape = SubResource("BoxShape3D_wh_wall_seg")
@@ -228,7 +240,7 @@ material_override = ExtResource("9_steel")
 mesh = SubResource("BoxMesh_wh_wall_seg")
 
 [node name="WarehouseWallEastS" type="StaticBody3D" parent="NavigationRegion3D/WarehouseZone"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20.5, 3.25, -0.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -34.5, 3.25, -4)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/WarehouseZone/WarehouseWallEastS"]
 shape = SubResource("BoxShape3D_wh_wall_seg")
@@ -238,7 +250,7 @@ material_override = ExtResource("9_steel")
 mesh = SubResource("BoxMesh_wh_wall_seg")
 
 [node name="WarehouseRoof" type="StaticBody3D" parent="NavigationRegion3D/WarehouseZone"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -38, 6.8, -16)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -59, 6.8, -28)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/WarehouseZone/WarehouseRoof"]
 shape = SubResource("BoxShape3D_wh_roof")
@@ -248,7 +260,7 @@ material_override = ExtResource("10_rust")
 mesh = SubResource("BoxMesh_wh_roof")
 
 [node name="CatwalkDeck" type="StaticBody3D" parent="NavigationRegion3D/WarehouseZone"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -50, 2.8, -16)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -78, 2.8, -28)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/WarehouseZone/CatwalkDeck"]
 shape = SubResource("BoxShape3D_catwalk")
@@ -257,48 +269,109 @@ shape = SubResource("BoxShape3D_catwalk")
 material_override = ExtResource("9_steel")
 mesh = SubResource("BoxMesh_catwalk")
 
-[node name="CatwalkRamp" type="StaticBody3D" parent="NavigationRegion3D/WarehouseZone"]
-transform = Transform3D(1, 0, 0, 0, 0.961262, -0.275637, 0, 0.275637, 0.961262, -50, 1.4, 3.8)
+[node name="CatwalkBridge" type="StaticBody3D" parent="NavigationRegion3D/WarehouseZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -67, 2.8, -28)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/WarehouseZone/CatwalkRamp"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/WarehouseZone/CatwalkBridge"]
+shape = SubResource("BoxShape3D_catwalk_bridge")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/WarehouseZone/CatwalkBridge"]
+material_override = ExtResource("9_steel")
+mesh = SubResource("BoxMesh_catwalk_bridge")
+
+[node name="CatwalkRampSouth" type="StaticBody3D" parent="NavigationRegion3D/WarehouseZone"]
+transform = Transform3D(1, 0, 0, 0, 0.961262, -0.275637, 0, 0.275637, 0.961262, -78, 1.4, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/WarehouseZone/CatwalkRampSouth"]
 shape = SubResource("BoxShape3D_ramp")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/WarehouseZone/CatwalkRamp"]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/WarehouseZone/CatwalkRampSouth"]
+material_override = ExtResource("11_yellow")
+mesh = SubResource("BoxMesh_ramp")
+
+[node name="CatwalkRampNorth" type="StaticBody3D" parent="NavigationRegion3D/WarehouseZone"]
+transform = Transform3D(-1, 0, 0, 0, 0.961262, 0.275637, 0, 0.275637, -0.961262, -78, 1.4, -56)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/WarehouseZone/CatwalkRampNorth"]
+shape = SubResource("BoxShape3D_ramp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/WarehouseZone/CatwalkRampNorth"]
 material_override = ExtResource("11_yellow")
 mesh = SubResource("BoxMesh_ramp")
 
 [node name="WarehouseCrateA" parent="NavigationRegion3D/WarehouseZone" instance=ExtResource("13_crate")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -34, 0, -24)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -52, 0, -44)
 
 [node name="WarehouseCrateB" parent="NavigationRegion3D/WarehouseZone" instance=ExtResource("13_crate")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -31, 0, -6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48, 0, -14)
+
+[node name="WarehouseCrateC" parent="NavigationRegion3D/WarehouseZone" instance=ExtResource("13_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -60, 0, -20)
+
+[node name="WarehouseBarrier" parent="NavigationRegion3D/WarehouseZone" instance=ExtResource("15_bar")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -28, 0, -28)
 
 [node name="ContainerYard" type="Node3D" parent="NavigationRegion3D"]
 
 [node name="Container_01" parent="NavigationRegion3D/ContainerYard" instance=ExtResource("12_cont")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, -34)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, -56)
 
 [node name="Container_02" parent="NavigationRegion3D/ContainerYard" instance=ExtResource("12_cont")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 10, 0, -28)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 4, 0, -48)
 
 [node name="Container_03" parent="NavigationRegion3D/ContainerYard" instance=ExtResource("12_cont")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0, -36)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, 0, -58)
 
 [node name="Container_04" parent="NavigationRegion3D/ContainerYard" instance=ExtResource("12_cont")]
-transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 40, 0, -26)
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 48, 0, -52)
 
 [node name="Container_05" parent="NavigationRegion3D/ContainerYard" instance=ExtResource("12_cont")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, -17)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, -32)
 
-[node name="ContainerRamp" type="StaticBody3D" parent="NavigationRegion3D/ContainerYard"]
-transform = Transform3D(1, 0, 0, 0, 0.961262, -0.275637, 0, 0.275637, 0.961262, 24, 1.35, -29.8)
+[node name="Container_06" parent="NavigationRegion3D/ContainerYard" instance=ExtResource("12_cont")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 68, 0, -44)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/ContainerYard/ContainerRamp"]
+[node name="Container_07" parent="NavigationRegion3D/ContainerYard" instance=ExtResource("12_cont")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 44, 0, -28)
+
+[node name="Container_08" parent="NavigationRegion3D/ContainerYard" instance=ExtResource("12_cont")]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -10, 0, -34)
+
+[node name="ContainerOverwatchDeck" type="StaticBody3D" parent="NavigationRegion3D/ContainerYard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 34, 2.7, -46)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/ContainerYard/ContainerOverwatchDeck"]
+shape = SubResource("BoxShape3D_catwalk_bridge")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/ContainerYard/ContainerOverwatchDeck"]
+material_override = ExtResource("9_steel")
+mesh = SubResource("BoxMesh_catwalk_bridge")
+
+[node name="ContainerRampWest" type="StaticBody3D" parent="NavigationRegion3D/ContainerYard"]
+transform = Transform3D(0, 0.275637, -0.961262, 0, 0.961262, 0.275637, 1, 0, 0, 21, 1.35, -46)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/ContainerYard/ContainerRampWest"]
 shape = SubResource("BoxShape3D_ramp")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/ContainerYard/ContainerRamp"]
-material_override = ExtResource("9_steel")
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/ContainerYard/ContainerRampWest"]
+material_override = ExtResource("11_yellow")
 mesh = SubResource("BoxMesh_ramp")
+
+[node name="ContainerRampEast" type="StaticBody3D" parent="NavigationRegion3D/ContainerYard"]
+transform = Transform3D(0, -0.275637, 0.961262, 0, 0.961262, 0.275637, -1, 0, 0, 47, 1.35, -46)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/ContainerYard/ContainerRampEast"]
+shape = SubResource("BoxShape3D_ramp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/ContainerYard/ContainerRampEast"]
+material_override = ExtResource("11_yellow")
+mesh = SubResource("BoxMesh_ramp")
+
+[node name="ContainerCrateA" parent="NavigationRegion3D/ContainerYard" instance=ExtResource("13_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, -24)
+
+[node name="ContainerCrateB" parent="NavigationRegion3D/ContainerYard" instance=ExtResource("13_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0, -32)
 
 [node name="CentralYard" type="Node3D" parent="NavigationRegion3D"]
 
@@ -322,28 +395,70 @@ shape = SubResource("BoxShape3D_center_hub")
 material_override = ExtResource("9_steel")
 mesh = SubResource("BoxMesh_center_hub")
 
+[node name="CentralOverpass" type="StaticBody3D" parent="NavigationRegion3D/CentralYard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, -18)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/CentralYard/CentralOverpass"]
+shape = SubResource("BoxShape3D_overpass")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/CentralYard/CentralOverpass"]
+material_override = ExtResource("9_steel")
+mesh = SubResource("BoxMesh_overpass")
+
+[node name="OverpassRampWest" type="StaticBody3D" parent="NavigationRegion3D/CentralYard"]
+transform = Transform3D(0, 0.275637, -0.961262, 0, 0.961262, 0.275637, 1, 0, 0, -17, 1.3, -18)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/CentralYard/OverpassRampWest"]
+shape = SubResource("BoxShape3D_ramp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/CentralYard/OverpassRampWest"]
+material_override = ExtResource("11_yellow")
+mesh = SubResource("BoxMesh_ramp")
+
+[node name="OverpassRampEast" type="StaticBody3D" parent="NavigationRegion3D/CentralYard"]
+transform = Transform3D(0, -0.275637, 0.961262, 0, 0.961262, 0.275637, -1, 0, 0, 17, 1.3, -18)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/CentralYard/OverpassRampEast"]
+shape = SubResource("BoxShape3D_ramp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/CentralYard/OverpassRampEast"]
+material_override = ExtResource("11_yellow")
+mesh = SubResource("BoxMesh_ramp")
+
 [node name="BarrierNorth" parent="NavigationRegion3D/CentralYard" instance=ExtResource("15_bar")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -11)
 
 [node name="BarrierSouth" parent="NavigationRegion3D/CentralYard" instance=ExtResource("15_bar")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 13)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 16)
 
 [node name="BarrierWest" parent="NavigationRegion3D/CentralYard" instance=ExtResource("15_bar")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -12, 0, 2)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -15, 0, 2)
 
 [node name="BarrierEast" parent="NavigationRegion3D/CentralYard" instance=ExtResource("15_bar")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12, 0, 2)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 15, 0, 2)
+
+[node name="CenterCrateNW" parent="NavigationRegion3D/CentralYard" instance=ExtResource("13_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22, 0, -8)
+
+[node name="CenterCrateSE" parent="NavigationRegion3D/CentralYard" instance=ExtResource("13_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 22, 0, 14)
 
 [node name="GeneratorStation" type="Node3D" parent="NavigationRegion3D"]
 
 [node name="Generator_01" parent="NavigationRegion3D/GeneratorStation" instance=ExtResource("14_gen")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -44, 0, 32)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -68, 0, 42)
 
 [node name="Generator_02" parent="NavigationRegion3D/GeneratorStation" instance=ExtResource("14_gen")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, 32)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48, 0, 42)
+
+[node name="Generator_03" parent="NavigationRegion3D/GeneratorStation" instance=ExtResource("14_gen")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -68, 0, 56)
+
+[node name="Generator_04" parent="NavigationRegion3D/GeneratorStation" instance=ExtResource("14_gen")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48, 0, 56)
 
 [node name="GeneratorDeck" type="StaticBody3D" parent="NavigationRegion3D/GeneratorStation"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -37, 1.75, 42)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56, 1.75, 66)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/GeneratorStation/GeneratorDeck"]
 shape = SubResource("BoxShape3D_gen_deck")
@@ -352,18 +467,28 @@ shape = SubResource("BoxShape3D_gen_deck")
 material_override = ExtResource("9_steel")
 mesh = SubResource("BoxMesh_gen_deck")
 
-[node name="GeneratorRamp" type="StaticBody3D" parent="NavigationRegion3D/GeneratorStation"]
-transform = Transform3D(0, -0.275637, 0.961262, 0, 0.961262, 0.275637, -1, 0, 0, -24, 0.85, 42)
+[node name="GeneratorRampEast" type="StaticBody3D" parent="NavigationRegion3D/GeneratorStation"]
+transform = Transform3D(0, -0.275637, 0.961262, 0, 0.961262, 0.275637, -1, 0, 0, -38, 0.85, 66)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/GeneratorStation/GeneratorRamp"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/GeneratorStation/GeneratorRampEast"]
 shape = SubResource("BoxShape3D_ramp")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/GeneratorStation/GeneratorRamp"]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/GeneratorStation/GeneratorRampEast"]
+material_override = ExtResource("11_yellow")
+mesh = SubResource("BoxMesh_ramp")
+
+[node name="GeneratorRampWest" type="StaticBody3D" parent="NavigationRegion3D/GeneratorStation"]
+transform = Transform3D(0, 0.275637, -0.961262, 0, 0.961262, 0.275637, 1, 0, 0, -74, 0.85, 66)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/GeneratorStation/GeneratorRampWest"]
+shape = SubResource("BoxShape3D_ramp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/GeneratorStation/GeneratorRampWest"]
 material_override = ExtResource("11_yellow")
 mesh = SubResource("BoxMesh_ramp")
 
 [node name="OverheadCoolantPipe" type="StaticBody3D" parent="NavigationRegion3D/GeneratorStation"]
-transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, -37, 4.2, 24)
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, -56, 4.2, 32)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/GeneratorStation/OverheadCoolantPipe"]
 shape = SubResource("CylinderShape3D_pipe")
@@ -372,10 +497,16 @@ shape = SubResource("CylinderShape3D_pipe")
 material_override = ExtResource("11_yellow")
 mesh = SubResource("CylinderMesh_pipe")
 
+[node name="GenBarrierEast" parent="NavigationRegion3D/GeneratorStation" instance=ExtResource("15_bar")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -24, 0, 44)
+
+[node name="GenCrateSouth" parent="NavigationRegion3D/GeneratorStation" instance=ExtResource("13_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, 0, 54)
+
 [node name="LoadingDock" type="Node3D" parent="NavigationRegion3D"]
 
 [node name="DockPlatform" type="StaticBody3D" parent="NavigationRegion3D/LoadingDock"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 41, 0.8, 18)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 62, 0.8, 28)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/LoadingDock/DockPlatform"]
 shape = SubResource("BoxShape3D_dock")
@@ -385,7 +516,7 @@ material_override = ExtResource("8_conc")
 mesh = SubResource("BoxMesh_dock")
 
 [node name="DockRampNorth" type="StaticBody3D" parent="NavigationRegion3D/LoadingDock"]
-transform = Transform3D(0.951057, -0.309017, 0, 0.309017, 0.951057, 0, 0, 0, 1, 25, 0.8, 2)
+transform = Transform3D(0.951057, -0.309017, 0, 0.309017, 0.951057, 0, 0, 0, 1, 40, 0.8, 2)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/LoadingDock/DockRampNorth"]
 shape = SubResource("BoxShape3D_dock_ramp")
@@ -394,8 +525,18 @@ shape = SubResource("BoxShape3D_dock_ramp")
 material_override = ExtResource("11_yellow")
 mesh = SubResource("BoxMesh_dock_ramp")
 
+[node name="DockRampCenter" type="StaticBody3D" parent="NavigationRegion3D/LoadingDock"]
+transform = Transform3D(0.951057, -0.309017, 0, 0.309017, 0.951057, 0, 0, 0, 1, 40, 0.8, 26)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/LoadingDock/DockRampCenter"]
+shape = SubResource("BoxShape3D_dock_ramp")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/LoadingDock/DockRampCenter"]
+material_override = ExtResource("11_yellow")
+mesh = SubResource("BoxMesh_dock_ramp")
+
 [node name="DockRampSouth" type="StaticBody3D" parent="NavigationRegion3D/LoadingDock"]
-transform = Transform3D(0.951057, -0.309017, 0, 0.309017, 0.951057, 0, 0, 0, 1, 25, 0.8, 30)
+transform = Transform3D(0.951057, -0.309017, 0, 0.309017, 0.951057, 0, 0, 0, 1, 40, 0.8, 50)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/LoadingDock/DockRampSouth"]
 shape = SubResource("BoxShape3D_dock_ramp")
@@ -404,82 +545,102 @@ shape = SubResource("BoxShape3D_dock_ramp")
 material_override = ExtResource("11_yellow")
 mesh = SubResource("BoxMesh_dock_ramp")
 
-[node name="DockContainer" parent="NavigationRegion3D/LoadingDock" instance=ExtResource("12_cont")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 44, 1.6, 10)
+[node name="DockContainerA" parent="NavigationRegion3D/LoadingDock" instance=ExtResource("12_cont")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 62, 1.6, 12)
+
+[node name="DockContainerB" parent="NavigationRegion3D/LoadingDock" instance=ExtResource("12_cont")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70, 1.6, 42)
 
 [node name="DockCrateA" parent="NavigationRegion3D/LoadingDock" instance=ExtResource("13_crate")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35, 1.6, 26)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52, 1.6, 34)
 
 [node name="DockCrateB" parent="NavigationRegion3D/LoadingDock" instance=ExtResource("13_crate")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35, 1.6, 28)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52, 1.6, 38)
+
+[node name="DockBarrierSouth" parent="NavigationRegion3D/LoadingDock" instance=ExtResource("15_bar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, 48)
 
 [node name="SpawnPoints" type="Node3D" parent="."]
 
 [node name="Spawn_Warehouse_1" type="Marker3D" parent="SpawnPoints"]
-transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, -42, 0, -28)
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, -66, 0, -52)
 script = ExtResource("2_spawn")
 spawn_id = "sp_wh_1"
 zone_name = "Warehouse Zone"
 team_id = 1
 
 [node name="Spawn_Warehouse_2" type="Marker3D" parent="SpawnPoints"]
-transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, -28, 0, -14)
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, -46, 0, -28)
 script = ExtResource("2_spawn")
 spawn_id = "sp_wh_2"
 zone_name = "Warehouse Zone"
 team_id = 1
 
+[node name="Spawn_Warehouse_3" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -64, 0, -4)
+script = ExtResource("2_spawn")
+spawn_id = "sp_wh_3"
+zone_name = "Warehouse Zone"
+team_id = 1
+
 [node name="Spawn_Generator_1" type="Marker3D" parent="SpawnPoints"]
-transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, -50, 0, 40)
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, -78, 0, 56)
 script = ExtResource("2_spawn")
 spawn_id = "sp_gen_1"
 zone_name = "Generator Station"
 team_id = 1
 
 [node name="Spawn_Generator_2" type="Marker3D" parent="SpawnPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 0, 18)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56, 0, 24)
 script = ExtResource("2_spawn")
 spawn_id = "sp_gen_2"
 zone_name = "Generator Station"
 team_id = 0
 
+[node name="Spawn_Generator_3" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -32, 0, 58)
+script = ExtResource("2_spawn")
+spawn_id = "sp_gen_3"
+zone_name = "Generator Station"
+team_id = 0
+
 [node name="Spawn_Container_1" type="Marker3D" parent="SpawnPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, -34)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 0, -56)
 script = ExtResource("2_spawn")
 spawn_id = "sp_cont_1"
 zone_name = "Container Yard"
 team_id = 2
 
 [node name="Spawn_Container_2" type="Marker3D" parent="SpawnPoints"]
-transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 46, 0, -36)
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 74, 0, -58)
 script = ExtResource("2_spawn")
 spawn_id = "sp_cont_2"
 zone_name = "Container Yard"
 team_id = 2
 
 [node name="Spawn_Dock_1" type="Marker3D" parent="SpawnPoints"]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 38, 1.6, 20)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 58, 1.6, 26)
 script = ExtResource("2_spawn")
 spawn_id = "sp_dock_1"
 zone_name = "Loading Dock"
 team_id = 2
 
 [node name="Spawn_Dock_2" type="Marker3D" parent="SpawnPoints"]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 48, 1.6, 34)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 74, 1.6, 52)
 script = ExtResource("2_spawn")
 spawn_id = "sp_dock_2"
 zone_name = "Loading Dock"
 team_id = 2
 
 [node name="Spawn_Central_1" type="Marker3D" parent="SpawnPoints"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 0, 2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0, 6)
 script = ExtResource("2_spawn")
 spawn_id = "sp_center_1"
 zone_name = "Central Yard"
 team_id = 0
 
 [node name="Spawn_Central_2" type="Marker3D" parent="SpawnPoints"]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10, 0, 2)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 20, 0, -2)
 script = ExtResource("2_spawn")
 spawn_id = "sp_center_2"
 zone_name = "Central Yard"

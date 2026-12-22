@@ -3,20 +3,22 @@
 **Map Name:** DUSTYARD  
 **Map ID:** `arena_01`  
 **Type:** Desert Industrial Arena  
-**Dimensions:** `120 x 100` Godot world units (`X: -60..+60`, `Z: -50..+50`)  
+**Dimensions:** `180 x 150` Godot world units (`X: -90..+90`, `Z: -75..+75`) — expanded ~50% from the initial `120 x 100` layout while keeping player scale and modular prop dimensions unchanged.  
 **Target Platform:** Android (`GL Compatibility`, `Jolt Physics`)
 
 ---
 
-## 1. Five-Zone Spatial Layout
+## 1. Five-Zone Spatial Layout (`180 x 150`)
 
 | Zone | Bounds (X, Z) | Tactical Role | Key Features |
 |---|---|---|---|
-| **1. Warehouse Zone** | `X: -56..-20`, `Z: -44..+12` | Indoor/semi-covered CQB & elevated flank | Open bay doors, interior columns, `3.0m` metal catwalk + ramp |
-| **2. Container Yard** | `X: -14..+54`, `Z: -44..-14` | Lane-based cover & sightline breaks | Staggered shipping containers (teal/rust/sand), flank alleys, climbable container deck |
-| **3. Central Yard** | `X: -20..+20`, `Z: -14..+18` | Primary contested hub | Concrete crane pad, low tactical barriers, 4-way sightline control |
-| **4. Generator Station** | `X: -54..-16`, `Z: +18..+44` | Asymmetric power-plant cover | Industrial turbine housings, coolant pipes, raised service deck + ramp |
-| **5. Loading Dock** | `X: +18..+54`, `Z: -10..+44` | Elevated dock & ramp pushes | `1.6m` concrete dock, dual wide ramps, cargo crates, canopy |
+| **1. Warehouse Zone** | `X: -84..-34`, `Z: -68..+12` | Indoor/semi-covered CQB & elevated flank | Open bay doors, `3.0m` catwalk + dual N/S ramps + cross-bridge, crates & barrier |
+| **2. Container Yard** | `X: -24..+82`, `Z: -68..-20` | Multi-lane cover & sightline breaks | 8 staggered shipping containers, 3 lanes, elevated overwatch deck + dual ramps |
+| **3. Central Yard** | `X: -28..+28`, `Z: -20..+24` | Primary contested hub | `22x22m` concrete crane pad, central hub, 6 barriers, raised `CentralOverpass` + dual ramps |
+| **4. Generator Station** | `X: -82..-26`, `Z: +22..+68` | Asymmetric power-plant cover | 4 industrial turbines, `36m` coolant pipe, raised service deck + dual E/W ramps |
+| **5. Loading Dock** | `X: +26..+82`, `Z: -14..+68` | Elevated dock & multi-angle ramp pushes | `1.6m` concrete dock, 3 wide ramps (N/C/S), 2 dock containers, cargo crates |
+
+- **Spawn Points:** 12 balanced `SpawnPoint` markers distributed across all 5 zones (`3` Warehouse, `3` Generator Station, `2` Container Yard, `2` Loading Dock, `2` Central Yard flanks).
 
 ---
 
