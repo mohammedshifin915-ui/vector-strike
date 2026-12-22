@@ -1,0 +1,62 @@
+class_name ThirdPersonCamera
+extends Node3D
+## Smooth third-person orbit camera with collision avoidance via SpringArm3D.
+
+@export var min_pitch_deg: float = -45.0
+@export var max_pitch_deg: float = 65.0
+@export var follow_smoothness: float = 18.0
+@export var base_fov: float = 72.0
+@export var aim_fov: float = 55.0
+@export var fov_lerp_speed: float = 12.0
+
+@onready var spring_arm: SpringArm3D = $SpringArm3D
+@onready var camera: Camera3D = $SpringArm3D/Camera3D
+
+var _yaw: float = 0.0
+var _pitch: float = -0.32
+var _is_active: bool = true
+
+
+func _ready() -> void:
+	top_level = true
+	if get_parent() is Node3D:
+		global_position = (get_parent() as Node3D).global_position + Vector3(0.0, 1.5, 0.0)
+
+
+func set_camera_active(active: bool) -> void:
+	_is_active = active
+	if camera != null:
+		camera.current = active
+
+
+func get_yaw() -> float:
+	return _yaw
+
+
+func _process(delta: float) -> void:
+	if not _is_active or GameStateManager.is_dedicated_server:
+		return
+
+	var parent_node := get_parent() as Node3D
+	if parent_node != null:
+		var target_pos := parent_node.global_position + Vector3(0.0, 1.5, 0.0)
+		global_position = global_position.lerp(target_pos, clampf(follow_smoothness * delta, 0.0, 1.0))
+
+	var look_delta := InputManager.consume_look_delta()
+	if look_delta.length_squared() > 0.0:
+		var invert_y := bool(ConfigManager.get_value("controls", "invert_y", false))
+		var y_sign := 1.0 if invert_y else -1.0
+		_yaw -= look_delta.x * 0.01
+		_pitch = clampf(
+			_pitch + look_delta.y * 0.01 * y_sign,
+			deg_to_rad(min_pitch_deg),
+			deg_to_rad(max_pitch_deg)
+		)
+
+	rotation.y = _yaw
+	if spring_arm != null:
+		spring_arm.rotation.x = _pitch
+
+	if camera != null:
+		var target_fov := aim_fov if InputManager.is_aim_held() else base_fov
+		camera.fov = lerpf(camera.fov, target_fov, clampf(fov_lerp_speed * delta, 0.0, 1.0))

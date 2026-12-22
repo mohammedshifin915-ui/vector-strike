@@ -1,0 +1,115 @@
+extends Node
+## Unified input abstraction combining mobile touch controls with desktop fallback.
+
+signal jump_requested
+signal fire_state_changed(is_firing: bool)
+
+var _touch_move: Vector2 = Vector2.ZERO
+var _touch_look_delta: Vector2 = Vector2.ZERO
+var _mouse_look_delta: Vector2 = Vector2.ZERO
+
+var _jump_queued: bool = false
+var _jump_held: bool = false
+var _fire_held: bool = false
+var _aim_held: bool = false
+var _mouse_look_active: bool = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if GameStateManager.is_dedicated_server:
+		return
+
+	# Desktop mouse drag / captured look fallback for editor testing.
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_RIGHT:
+			_mouse_look_active = mb.pressed
+	elif event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _mouse_look_active or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			_mouse_look_delta += mm.relative
+
+
+func set_touch_move(direction: Vector2) -> void:
+	var deadzone := float(ConfigManager.get_value("controls", "touch_joystick_deadzone", 0.12))
+	if direction.length() < deadzone:
+		_touch_move = Vector2.ZERO
+	else:
+		_touch_move = direction.limit_length(1.0)
+
+
+func add_touch_look_delta(delta: Vector2) -> void:
+	_touch_look_delta += delta
+
+
+func set_touch_jump(pressed: bool) -> void:
+	if pressed and not _jump_held:
+		_jump_queued = true
+		jump_requested.emit()
+	_jump_held = pressed
+
+
+func set_touch_fire(pressed: bool) -> void:
+	if pressed != _fire_held:
+		_fire_held = pressed
+		fire_state_changed.emit(_fire_held)
+
+
+func set_touch_aim(pressed: bool) -> void:
+	_aim_held = pressed
+
+
+func get_move_vector() -> Vector2:
+	var keyboard_move := Vector2.ZERO
+	if InputMap.has_action("move_left") and InputMap.has_action("move_right") \
+			and InputMap.has_action("move_forward") and InputMap.has_action("move_backward"):
+		keyboard_move = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	else:
+		var x := float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A))
+		var y := float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
+		keyboard_move = Vector2(x, y).limit_length(1.0)
+
+	if _touch_move.length_squared() > 0.001:
+		return _touch_move
+	return keyboard_move
+
+
+func consume_look_delta() -> Vector2:
+	var touch_sens := float(ConfigManager.get_value("controls", "touch_camera_sensitivity", 0.35))
+	var global_sens := float(ConfigManager.get_value("controls", "camera_sensitivity", 1.0))
+	var delta := (_touch_look_delta * touch_sens + _mouse_look_delta * 0.2) * global_sens
+	_touch_look_delta = Vector2.ZERO
+	_mouse_look_delta = Vector2.ZERO
+	return delta
+
+
+func consume_jump_pressed() -> bool:
+	var kb_jump := Input.is_action_just_pressed("jump") if InputMap.has_action("jump") else false
+	var triggered := _jump_queued or kb_jump
+	_jump_queued = false
+	return triggered
+
+
+func is_jump_held() -> bool:
+	var kb_jump := Input.is_action_pressed("jump") if InputMap.has_action("jump") else Input.is_key_pressed(KEY_SPACE)
+	return _jump_held or kb_jump
+
+
+func is_fire_held() -> bool:
+	var kb_fire := Input.is_action_pressed("fire") if InputMap.has_action("fire") else false
+	return _fire_held or kb_fire
+
+
+func is_aim_held() -> bool:
+	var kb_aim := Input.is_action_pressed("aim") if InputMap.has_action("aim") else false
+	return _aim_held or kb_aim
+
+
+func reset_inputs() -> void:
+	_touch_move = Vector2.ZERO
+	_touch_look_delta = Vector2.ZERO
+	_mouse_look_delta = Vector2.ZERO
+	_jump_queued = false
+	_jump_held = false
+	_fire_held = false
+	_aim_held = false
