@@ -1,6 +1,6 @@
 class_name PlayerController
 extends CharacterBody3D
-## Third-person 3D character controller with clean input/movement/presentation separation.
+## Third-person 3D character controller with rigged visual, weapons, and health.
 
 signal jumped
 signal landed
@@ -21,8 +21,9 @@ signal state_updated(state: Dictionary)
 @export var is_bot: bool = false
 
 @onready var camera_rig: ThirdPersonCamera = $CameraRig
-@onready var visual_root: Node3D = $VisualRoot
-@onready var weapon_mount: Marker3D = $VisualRoot/WeaponMount
+@onready var visual_root: CharacterVisual = $VisualRoot
+@onready var health_component: HealthComponent = $HealthComponent
+@onready var weapon_controller: WeaponController = $WeaponController
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _coyote_timer: float = 0.0
@@ -30,9 +31,19 @@ var _was_on_floor: bool = false
 var _external_move_input: Vector2 = Vector2.ZERO
 var _external_jump_requested: bool = false
 var _external_look_yaw: float = 0.0
+var _respawn_timer: float = 0.0
 
 
 func _ready() -> void:
+	if health_component != null:
+		health_component.owner_peer_id = peer_id
+		health_component.died.connect(_on_died)
+
+	if weapon_controller != null and visual_root != null:
+		weapon_controller.bind_socket(visual_root.weapon_socket)
+		weapon_controller.shot_fired.connect(_on_shot_fired)
+		weapon_controller.reload_started.connect(_on_reload_started)
+
 	if is_bot or not is_local_controlled():
 		if camera_rig != null:
 			camera_rig.set_camera_active(false)
@@ -48,13 +59,14 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if GameStateManager.is_dedicated_server:
-		_process_movement(delta, _external_move_input, _external_jump_requested, _external_look_yaw)
-		_external_jump_requested = false
+	if health_component != null and health_component.is_dead:
+		_respawn_timer -= delta
+		if _respawn_timer <= 0.0:
+			_respawn()
 		return
 
-	if is_bot:
-		_process_movement(delta, _external_move_input, _external_jump_requested, _external_look_yaw)
+	if GameStateManager.is_dedicated_server or is_bot:
+		_process_movement(delta, _external_move_input, _external_jump_requested, _external_look_yaw, false)
 		_external_jump_requested = false
 		return
 
@@ -64,7 +76,16 @@ func _physics_process(delta: float) -> void:
 	var move_input := InputManager.get_move_vector()
 	var jump_pressed := InputManager.consume_jump_pressed()
 	var yaw := camera_rig.get_yaw() if camera_rig != null else rotation.y
-	_process_movement(delta, move_input, jump_pressed, yaw)
+	var is_aiming := InputManager.is_aim_held()
+
+	_process_movement(delta, move_input, jump_pressed, yaw, is_aiming)
+
+	if InputManager.consume_weapon_switch_pressed() and weapon_controller != null:
+		weapon_controller.cycle_weapon()
+	if InputManager.consume_reload_pressed() and weapon_controller != null:
+		weapon_controller.start_reload()
+	if InputManager.is_fire_held():
+		fire_from_camera()
 
 
 func is_local_controlled() -> bool:
@@ -82,6 +103,30 @@ func set_ai_input(move_input: Vector2, jump_pressed: bool, target_yaw: float) ->
 	_external_look_yaw = target_yaw
 
 
+func fire_from_camera() -> bool:
+	if weapon_controller == null or (health_component != null and health_component.is_dead):
+		return false
+	var ray_origin := global_position + Vector3(0.0, 1.45, 0.0)
+	var ray_dir := -visual_root.global_transform.basis.z if visual_root != null else Vector3.FORWARD
+	if camera_rig != null and camera_rig.camera != null and is_local_controlled():
+		var cam := camera_rig.camera
+		ray_origin = cam.global_position
+		ray_dir = -cam.global_transform.basis.z
+		if visual_root != null:
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, camera_rig.get_yaw(), 0.45)
+	return weapon_controller.try_fire(self, peer_id, ray_origin, ray_dir)
+
+
+func fire_at_target(target_pos: Vector3) -> bool:
+	if weapon_controller == null or (health_component != null and health_component.is_dead):
+		return false
+	var origin := global_position + Vector3(0.0, 1.4, 0.0)
+	var dir := (target_pos - origin).normalized()
+	if visual_root != null:
+		visual_root.rotation.y = atan2(-dir.x, -dir.z)
+	return weapon_controller.try_fire(self, peer_id, origin, dir)
+
+
 func get_sync_state() -> Dictionary:
 	return {
 		"peer_id": peer_id,
@@ -89,6 +134,7 @@ func get_sync_state() -> Dictionary:
 		"velocity": velocity,
 		"yaw": visual_root.rotation.y if visual_root != null else rotation.y,
 		"on_floor": is_on_floor(),
+		"health": health_component.current_health if health_component != null else 100.0,
 	}
 
 
@@ -101,7 +147,7 @@ func apply_sync_state(state: Dictionary) -> void:
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, float(state["yaw"]), 0.35)
 
 
-func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, reference_yaw: float) -> void:
+func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, reference_yaw: float, is_aiming: bool) -> void:
 	var grounded := is_on_floor()
 	if grounded and not _was_on_floor:
 		landed.emit()
@@ -139,8 +185,40 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 
 	move_and_slide()
 
-	if visual_root != null and wish_dir.length_squared() > 0.01:
-		var target_angle := atan2(-wish_dir.x, -wish_dir.z)
-		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, rotation_speed * delta)
+	if visual_root != null:
+		if wish_dir.length_squared() > 0.01:
+			var target_angle := atan2(-wish_dir.x, -wish_dir.z)
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, rotation_speed * delta)
+		var horiz_speed := Vector2(velocity.x, velocity.z).length()
+		visual_root.update_locomotion(delta, horiz_speed, move_speed, grounded, velocity.y, is_aiming)
 
 	state_updated.emit(get_sync_state())
+
+
+func _on_shot_fired(_hit_actor: bool) -> void:
+	if visual_root != null:
+		visual_root.play_shoot()
+
+
+func _on_reload_started(_duration: float) -> void:
+	if visual_root != null:
+		visual_root.play_reload()
+
+
+func _on_died(_victim_id: int, _attacker_id: int) -> void:
+	velocity = Vector3.ZERO
+	_respawn_timer = health_component.respawn_delay if health_component != null else 3.0
+	if visual_root != null:
+		visual_root.play_death()
+
+
+func _respawn() -> void:
+	var arena := get_tree().current_scene
+	if arena != null and arena.has_method("get_spawn_transform"):
+		global_transform = arena.call("get_spawn_transform", 0, [])
+	if health_component != null:
+		health_component.reset_health()
+	if weapon_controller != null:
+		weapon_controller.reset_ammo()
+	if visual_root != null:
+		visual_root.reset_alive()

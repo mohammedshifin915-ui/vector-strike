@@ -9,6 +9,8 @@ const SpawnPointScript := preload("res://scripts/maps/spawn_point.gd")
 @export var map_id: String = "arena_01"
 @export var map_display_name: String = "DUSTYARD"
 @export var player_scene: PackedScene
+@export var bot_scene: PackedScene
+@export var offline_bot_count: int = 3
 @export var spawn_local_player_on_ready: bool = true
 
 @onready var spawn_container: Node3D = get_node_or_null("SpawnPoints")
@@ -22,8 +24,27 @@ func _ready() -> void:
 	if spawn_local_player_on_ready and not GameStateManager.is_dedicated_server:
 		if PlayerManager.get_local_player() == null and player_scene != null:
 			spawn_player(1, 0)
+		if bot_scene != null and GameStateManager.current_state == GameStateManager.State.PLAYING_OFFLINE:
+			_spawn_offline_bots()
 
 	map_ready.emit(map_id)
+
+
+func _spawn_offline_bots() -> void:
+	for i in range(offline_bot_count):
+		var bot_peer_id := 100 + i
+		var avoid: Array[Vector3] = []
+		for existing in PlayerManager.get_all_players():
+			if existing is Node3D:
+				avoid.append((existing as Node3D).global_position)
+		var bot := bot_scene.instantiate() as PlayerController
+		if bot == null:
+			continue
+		bot.peer_id = bot_peer_id
+		bot.is_bot = true
+		bot.name = "Bot_%d" % (i + 1)
+		add_child(bot)
+		bot.global_transform = get_spawn_transform(2, avoid)
 
 
 func get_spawn_points(team_id: int = 0) -> Array[Marker3D]:

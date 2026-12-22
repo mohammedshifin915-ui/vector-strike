@@ -3,6 +3,8 @@ extends Node
 
 signal jump_requested
 signal fire_state_changed(is_firing: bool)
+signal reload_requested
+signal weapon_switch_requested
 
 var _touch_move: Vector2 = Vector2.ZERO
 var _touch_look_delta: Vector2 = Vector2.ZERO
@@ -12,6 +14,8 @@ var _jump_queued: bool = false
 var _jump_held: bool = false
 var _fire_held: bool = false
 var _aim_held: bool = false
+var _reload_queued: bool = false
+var _switch_queued: bool = false
 var _mouse_look_active: bool = false
 
 
@@ -19,15 +23,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	if GameStateManager.is_dedicated_server:
 		return
 
-	# Desktop mouse drag / captured look fallback for editor testing.
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_RIGHT:
 			_mouse_look_active = mb.pressed
+			_aim_held = mb.pressed
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			set_touch_fire(mb.pressed)
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
 		if _mouse_look_active or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			_mouse_look_delta += mm.relative
+	elif event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo:
+			if key.keycode == KEY_R:
+				trigger_touch_reload()
+			elif key.keycode == KEY_Q:
+				trigger_touch_weapon_switch()
 
 
 func set_touch_move(direction: Vector2) -> void:
@@ -57,6 +70,16 @@ func set_touch_fire(pressed: bool) -> void:
 
 func set_touch_aim(pressed: bool) -> void:
 	_aim_held = pressed
+
+
+func trigger_touch_reload() -> void:
+	_reload_queued = true
+	reload_requested.emit()
+
+
+func trigger_touch_weapon_switch() -> void:
+	_switch_queued = true
+	weapon_switch_requested.emit()
 
 
 func get_move_vector() -> Vector2:
@@ -90,6 +113,18 @@ func consume_jump_pressed() -> bool:
 	return triggered
 
 
+func consume_reload_pressed() -> bool:
+	var t := _reload_queued
+	_reload_queued = false
+	return t
+
+
+func consume_weapon_switch_pressed() -> bool:
+	var t := _switch_queued
+	_switch_queued = false
+	return t
+
+
 func is_jump_held() -> bool:
 	var kb_jump := Input.is_action_pressed("jump") if InputMap.has_action("jump") else Input.is_key_pressed(KEY_SPACE)
 	return _jump_held or kb_jump
@@ -113,3 +148,5 @@ func reset_inputs() -> void:
 	_jump_held = false
 	_fire_held = false
 	_aim_held = false
+	_reload_queued = false
+	_switch_queued = false

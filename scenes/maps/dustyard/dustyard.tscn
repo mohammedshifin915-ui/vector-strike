@@ -1,4 +1,4 @@
-[gd_scene load_steps=52 format=3]
+[gd_scene load_steps=53 format=3]
 
 [ext_resource type="Script" path="res://scripts/maps/arena_map.gd" id="1_map"]
 [ext_resource type="Script" path="res://scripts/maps/spawn_point.gd" id="2_spawn"]
@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://scenes/maps/dustyard/props/industrial_crate.tscn" id="13_crate"]
 [ext_resource type="PackedScene" path="res://scenes/maps/dustyard/props/generator_unit.tscn" id="14_gen"]
 [ext_resource type="PackedScene" path="res://scenes/maps/dustyard/props/concrete_barrier.tscn" id="15_bar"]
+[ext_resource type="PackedScene" path="res://scenes/bots/enemy_bot.tscn" id="16_bot"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_desert"]
 sky_top_color = Color(0.22, 0.42, 0.66, 1)
@@ -145,6 +146,8 @@ script = ExtResource("1_map")
 map_id = "arena_01"
 map_display_name = "DUSTYARD"
 player_scene = ExtResource("3_player")
+bot_scene = ExtResource("16_bot")
+offline_bot_count = 3
 
 [node name="GraphicsSettings" type="Node" parent="."]
 script = ExtResource("5_gfx")

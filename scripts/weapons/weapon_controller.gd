@@ -1,0 +1,205 @@
+class_name WeaponController
+extends Node
+## Modular weapon inventory, firing, reload, muzzle flash, and hit validation.
+
+signal weapon_switched(weapon_data: WeaponData, mag_ammo: int, reserve_ammo: int)
+signal ammo_changed(mag_ammo: int, reserve_ammo: int)
+signal reload_started(duration: float)
+signal reload_finished
+signal shot_fired(hit_actor: bool)
+
+@export var weapon_loadout: Array[WeaponData] = []
+
+var _current_index: int = 0
+var _mag_ammo: Array[int] = []
+var _reserve_ammo: Array[int] = []
+var _fire_cooldown: float = 0.0
+var _reload_timer: float = 0.0
+var _is_reloading: bool = false
+
+var _weapon_socket: Node3D
+var _active_model: Node3D
+var _muzzle_flash: MeshInstance3D
+var _flash_timer: float = 0.0
+
+
+func _ready() -> void:
+	_init_ammo()
+
+
+func bind_socket(socket: Node3D) -> void:
+	_weapon_socket = socket
+	_equip_visual(_current_index)
+
+
+func _process(delta: float) -> void:
+	if _fire_cooldown > 0.0:
+		_fire_cooldown = maxf(0.0, _fire_cooldown - delta)
+
+	if _flash_timer > 0.0:
+		_flash_timer -= delta
+		if _flash_timer <= 0.0 and _muzzle_flash != null:
+			_muzzle_flash.visible = false
+
+	if _is_reloading:
+		_reload_timer -= delta
+		if _reload_timer <= 0.0:
+			_finish_reload()
+
+
+func get_current_weapon() -> WeaponData:
+	if weapon_loadout.is_empty():
+		return null
+	return weapon_loadout[_current_index]
+
+
+func get_current_mag() -> int:
+	return _mag_ammo[_current_index] if _current_index < _mag_ammo.size() else 0
+
+
+func get_current_reserve() -> int:
+	return _reserve_ammo[_current_index] if _current_index < _reserve_ammo.size() else 0
+
+
+func is_reloading() -> bool:
+	return _is_reloading
+
+
+func switch_weapon(index: int) -> void:
+	if weapon_loadout.is_empty() or index < 0 or index >= weapon_loadout.size() or index == _current_index:
+		return
+	_is_reloading = false
+	_reload_timer = 0.0
+	_current_index = index
+	_equip_visual(_current_index)
+	var w := get_current_weapon()
+	weapon_switched.emit(w, get_current_mag(), get_current_reserve())
+
+
+func cycle_weapon() -> void:
+	if weapon_loadout.size() <= 1:
+		return
+	switch_weapon((_current_index + 1) % weapon_loadout.size())
+
+
+func try_fire(shooter: Node3D, shooter_peer_id: int, ray_origin: Vector3, ray_dir: Vector3) -> bool:
+	var w := get_current_weapon()
+	if w == null or _is_reloading or _fire_cooldown > 0.0:
+		return false
+	if get_current_mag() <= 0:
+		start_reload()
+		return false
+
+	_mag_ammo[_current_index] -= 1
+	_fire_cooldown = 1.0 / maxf(0.1, w.fire_rate)
+	ammo_changed.emit(get_current_mag(), get_current_reserve())
+
+	_show_muzzle_flash()
+	if w.fire_sfx != null and shooter != null:
+		AudioManager.play_sfx_3d(w.fire_sfx, shooter.global_position, -2.0)
+
+	var hits := CombatResolver.resolve_shot(
+		shooter.get_world_3d(),
+		shooter,
+		shooter_peer_id,
+		ray_origin,
+		ray_dir,
+		w.max_range,
+		w.damage,
+		w.pellet_count,
+		w.spread_deg
+	)
+
+	var hit_actor := false
+	for h in hits:
+		if bool(h.get("hit_actor", false)):
+			hit_actor = true
+			break
+
+	shot_fired.emit(hit_actor)
+	return true
+
+
+func start_reload() -> void:
+	var w := get_current_weapon()
+	if w == null or _is_reloading:
+		return
+	if get_current_mag() >= w.magazine_size or get_current_reserve() <= 0:
+		return
+	_is_reloading = true
+	_reload_timer = w.reload_time
+	if w.reload_sfx != null and get_parent() is Node3D:
+		AudioManager.play_sfx_3d(w.reload_sfx, (get_parent() as Node3D).global_position, -4.0)
+	reload_started.emit(w.reload_time)
+
+
+func reset_ammo() -> void:
+	_is_reloading = false
+	_reload_timer = 0.0
+	_init_ammo()
+	var w := get_current_weapon()
+	if w != null:
+		weapon_switched.emit(w, get_current_mag(), get_current_reserve())
+
+
+func _finish_reload() -> void:
+	_is_reloading = false
+	var w := get_current_weapon()
+	if w == null:
+		return
+	var needed := w.magazine_size - _mag_ammo[_current_index]
+	var take := mini(needed, _reserve_ammo[_current_index])
+	_mag_ammo[_current_index] += take
+	_reserve_ammo[_current_index] -= take
+	ammo_changed.emit(get_current_mag(), get_current_reserve())
+	reload_finished.emit()
+
+
+func _init_ammo() -> void:
+	_mag_ammo.clear()
+	_reserve_ammo.clear()
+	for w in weapon_loadout:
+		_mag_ammo.append(w.magazine_size)
+		_reserve_ammo.append(w.starting_reserve)
+
+
+func _equip_visual(index: int) -> void:
+	if _active_model != null:
+		_active_model.queue_free()
+		_active_model = null
+		_muzzle_flash = null
+
+	if _weapon_socket == null or index >= weapon_loadout.size():
+		return
+	var w := weapon_loadout[index]
+	if w == null or w.model_scene == null:
+		return
+
+	_active_model = w.model_scene.instantiate() as Node3D
+	if _active_model == null:
+		return
+	_active_model.scale = w.model_scale
+	_active_model.position = w.model_offset
+	_active_model.rotation_degrees = w.model_rotation_deg
+	_weapon_socket.add_child(_active_model)
+
+	_muzzle_flash = MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.08
+	sphere.height = 0.16
+	_muzzle_flash.mesh = sphere
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.85, 0.3, 1.0)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.72, 0.2, 1.0)
+	mat.emission_energy_multiplier = 3.0
+	_muzzle_flash.material_override = mat
+	_muzzle_flash.position = Vector3(0.0, 0.04, -0.42)
+	_muzzle_flash.visible = false
+	_weapon_socket.add_child(_muzzle_flash)
+
+
+func _show_muzzle_flash() -> void:
+	if _muzzle_flash != null:
+		_muzzle_flash.visible = true
+		_flash_timer = 0.045

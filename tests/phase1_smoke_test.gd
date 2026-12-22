@@ -30,6 +30,11 @@ func _ready() -> void:
 		"res://scripts/bots/bot_controller.gd",
 		"res://scripts/maps/spawn_point.gd",
 		"res://scripts/maps/arena_map.gd",
+		"res://scripts/player/character_visual.gd",
+		"res://scripts/weapons/weapon_data.gd",
+		"res://scripts/weapons/weapon_controller.gd",
+		"res://scripts/combat/health_component.gd",
+		"res://scripts/combat/combat_resolver.gd",
 	]
 
 	for path in required_scripts:
@@ -42,6 +47,7 @@ func _ready() -> void:
 	var required_scenes := [
 		"res://scenes/main/main.tscn",
 		"res://scenes/player/player.tscn",
+		"res://scenes/bots/enemy_bot.tscn",
 		"res://scenes/ui/touch_hud.tscn",
 		"res://scenes/maps/arena_prototype.tscn",
 		"res://scenes/maps/dustyard/dustyard_greybox.tscn",
@@ -61,7 +67,24 @@ func _ready() -> void:
 			if inst == null:
 				errors.append("Failed to instantiate scene: %s" % scene_path)
 			else:
-				if scene_path.ends_with("dustyard.tscn"):
+				if scene_path.ends_with("player.tscn"):
+					add_child(inst)
+					var wpn := inst.get_node_or_null("WeaponController")
+					var hp := inst.get_node_or_null("HealthComponent")
+					if wpn == null or wpn.weapon_loadout.size() != 3:
+						errors.append("Player missing 3-weapon loadout.")
+					else:
+						wpn.switch_weapon(1)
+						if wpn.get_current_weapon().weapon_id != "pistol":
+							errors.append("Weapon switching to pistol failed.")
+					if hp == null:
+						errors.append("Player missing HealthComponent.")
+					else:
+						hp.take_damage(35.0, 99)
+						if not is_equal_approx(hp.current_health, 65.0):
+							errors.append("HealthComponent damage calculation failed.")
+					remove_child(inst)
+				elif scene_path.ends_with("dustyard.tscn"):
 					var spawns := inst.get_node_or_null("SpawnPoints")
 					if spawns == null or spawns.get_child_count() < 12:
 						errors.append("DUSTYARD missing expected 12 SpawnPoints.")

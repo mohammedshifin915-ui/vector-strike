@@ -1,0 +1,67 @@
+class_name CombatResolver
+extends RefCounted
+## Server-authoritative raycast hit detection and damage validation.
+
+const WORLD_AND_ACTORS_MASK := 3 # Layer 1 (World) + Layer 2 (Players/Bots)
+
+
+static func resolve_shot(
+	world: World3D,
+	shooter: Node3D,
+	shooter_peer_id: int,
+	ray_origin: Vector3,
+	ray_direction: Vector3,
+	max_range: float,
+	damage_per_pellet: float,
+	pellet_count: int,
+	spread_deg: float
+) -> Array[Dictionary]:
+	var hits: Array[Dictionary] = []
+	if world == null or shooter == null:
+		return hits
+
+	var space := world.direct_space_state
+	if space == null:
+		return hits
+
+	var exclude_rids: Array[RID] = []
+	if shooter is CollisionObject3D:
+		exclude_rids.append((shooter as CollisionObject3D).get_rid())
+
+	var base_dir := ray_direction.normalized()
+	var spread_rad := deg_to_rad(spread_deg)
+
+	for i in range(maxi(1, pellet_count)):
+		var dir := base_dir
+		if spread_rad > 0.0001:
+			var yaw_jit := randf_range(-spread_rad, spread_rad)
+			var pitch_jit := randf_range(-spread_rad, spread_rad)
+			dir = (base_dir + Vector3(yaw_jit, pitch_jit, 0.0)).normalized()
+
+		var query := PhysicsRayQueryParameters3D.create(
+			ray_origin,
+			ray_origin + dir * max_range,
+			WORLD_AND_ACTORS_MASK
+		)
+		query.exclude = exclude_rids
+		var result := space.intersect_ray(query)
+		if result.is_empty():
+			continue
+
+		var collider: Variant = result.get("collider", null)
+		var hit_pos: Vector3 = result.get("position", ray_origin + dir * max_range)
+		var hit_actor := false
+
+		if collider is Node:
+			var health := (collider as Node).get_node_or_null("HealthComponent") as HealthComponent
+			if health != null and not health.is_dead:
+				# Authoritative damage is always computed here on the host/server, never trusted from client.
+				health.take_damage(damage_per_pellet, shooter_peer_id)
+				hit_actor = true
+
+		hits.append({
+			"position": hit_pos,
+			"hit_actor": hit_actor,
+		})
+
+	return hits

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/weapons/pistol.glb" id="2_model"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx_pistol.wav" id="3_fire"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx_reload.wav" id="4_reload"]
+
+[resource]
+script = ExtResource("1_script")
+weapon_id = "pistol"
+display_name = "K-9 SIDEARM"
+weapon_type = 1
+damage = 28.0
+fire_rate = 4.5
+magazine_size = 12
+starting_reserve = 60
+reload_time = 1.2
+max_range = 65.0
+pellet_count = 1
+spread_deg = 0.7
+is_automatic = false
+model_scene = ExtResource("2_model")
+model_scale = Vector3(34, 34, 34)
+model_offset = Vector3(0, 0.02, 0.05)
+model_rotation_deg = Vector3(0, 90, 0)
+fire_sfx = ExtResource("3_fire")
+reload_sfx = ExtResource("4_reload")
