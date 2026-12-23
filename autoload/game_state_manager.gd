@@ -18,6 +18,7 @@ signal pause_toggled(is_paused: bool)
 var current_state: State = State.BOOT
 var previous_state: State = State.BOOT
 var is_dedicated_server: bool = false
+var selected_map_id: String = "arena_01"
 
 
 func _ready() -> void:
@@ -46,6 +47,13 @@ func set_paused(paused: bool) -> void:
 		get_tree().paused = false
 		transition_to(previous_state)
 		pause_toggled.emit(false)
+
+
+func set_selected_map(map_id: String) -> bool:
+	if not MapRegistry.is_valid_map(map_id):
+		return false
+	selected_map_id = map_id
+	return true
 
 
 func is_in_match() -> bool:

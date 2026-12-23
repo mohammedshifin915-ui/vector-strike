@@ -4,6 +4,7 @@ extends Control
 
 const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const MatchmakingServiceScript := preload("res://scripts/matchmaking/matchmaking_service.gd")
+const MapRegistryScript := preload("res://scripts/maps/map_registry.gd")
 
 @onready var status_label: Label = $RootPanel/VBox/StatusLabel
 @onready var room_id_label: Label = $RootPanel/VBox/RoomBannerRow/RoomInfoLabel
@@ -14,6 +15,7 @@ const MatchmakingServiceScript := preload("res://scripts/matchmaking/matchmaking
 @onready var port_input: LineEdit = $RootPanel/VBox/JoinRow/PortInput
 @onready var room_code_input: LineEdit = $RootPanel/VBox/JoinRow/RoomCodeInput
 @onready var capacity_option: OptionButton = $RootPanel/VBox/HostRow/CapacityOption
+@onready var map_option: OptionButton = $RootPanel/VBox/HostRow/MapOption
 @onready var create_button: Button = $RootPanel/VBox/HostRow/CreateButton
 @onready var join_button: Button = $RootPanel/VBox/JoinRow/JoinButton
 @onready var find_join_button: Button = $RootPanel/VBox/JoinRow/FindJoinButton
@@ -44,6 +46,15 @@ func _ready() -> void:
 		capacity_option.add_item("4 Players", 4)
 		capacity_option.add_item("8 Players", 8)
 		capacity_option.select(0)
+
+	if map_option != null:
+		map_option.clear()
+		var maps := MapRegistryScript.get_all_maps()
+		for i in range(maps.size()):
+			map_option.add_item(str(maps[i]["name"]), i)
+			map_option.set_item_metadata(i, str(maps[i]["id"]))
+		map_option.select(0)
+		map_option.item_selected.connect(_on_map_option_selected)
 
 	if player_name_input != null:
 		player_name_input.text = str(PlayerManager.local_profile.get("display_name", "Guest Pilot"))
@@ -120,6 +131,19 @@ func _show_validation_error(msg: String) -> void:
 		status_label.modulate = Color(1.0, 0.42, 0.38)
 
 
+func _get_selected_map_id() -> String:
+	if map_option != null and map_option.selected >= 0:
+		var meta: Variant = map_option.get_item_metadata(map_option.selected)
+		if meta is String and MapRegistryScript.is_valid_map(meta):
+			return meta
+	return "arena_01"
+
+
+func _on_map_option_selected(_idx: int) -> void:
+	if NetworkManager.is_online_match() and multiplayer.is_server():
+		NetworkManager.set_host_map(_get_selected_map_id())
+
+
 func _on_create_pressed() -> void:
 	_sync_local_name_before_connect()
 	var cap := 2
@@ -134,7 +158,7 @@ func _on_create_pressed() -> void:
 		_show_validation_error("Room ID cannot contain spaces.")
 		return
 	_is_ready = true
-	var err := NetworkManager.host_room(port, cap, code)
+	var err := NetworkManager.host_room(port, cap, code, "VECTOR STRIKE ARENA", "127.0.0.1", _get_selected_map_id())
 	if err == OK and room_code_input != null:
 		room_code_input.text = str(NetworkManager.room_info.get("room_id", ""))
 
@@ -320,13 +344,26 @@ func _refresh_ui() -> void:
 	var is_host := in_room and multiplayer.is_server()
 	var all_ready := in_room and NetworkManager.are_all_players_ready()
 
+	var map_id := str(NetworkManager.room_info.get("map_id", "arena_01"))
+	var map_info := MapRegistryScript.get_map_info(map_id)
+	var map_name := str(map_info.get("name", "DUSTYARD"))
+
+	if map_option != null:
+		map_option.disabled = in_room and not is_host
+		if in_room:
+			for i in range(map_option.item_count):
+				if str(map_option.get_item_metadata(i)) == map_id:
+					map_option.select(i)
+					break
+
 	if room_id_label != null:
 		if in_room:
 			var rid := str(NetworkManager.room_info.get("room_id", "-"))
 			var lan_ip := str(NetworkManager.room_info.get("lan_ip", NetworkManager.room_info.get("host_ip", "127.0.0.1")))
 			var port := int(NetworkManager.room_info.get("port", NetworkProtocol.DEFAULT_PORT))
-			room_id_label.text = "Room ID: %s  |  LAN: %s:%d  |  Players: %d / %d" % [
+			room_id_label.text = "Room ID: %s  |  Map: %s  |  LAN: %s:%d  |  Players: %d / %d" % [
 				rid,
+				map_name,
 				lan_ip,
 				port,
 				NetworkManager.room_players.size(),
@@ -343,9 +380,9 @@ func _refresh_ui() -> void:
 			var lan_ip := str(NetworkManager.room_info.get("lan_ip", "127.0.0.1"))
 			var port := int(NetworkManager.room_info.get("port", NetworkProtocol.DEFAULT_PORT))
 			var rid := str(NetworkManager.room_info.get("room_id", ""))
-			guide_label.text = "Share with friends on same Wi-Fi -> IP: %s | Port: %d | Room ID: %s" % [lan_ip, port, rid]
+			guide_label.text = "Map: %s | Share -> IP: %s | Port: %d | Room ID: %s" % [map_name, lan_ip, port, rid]
 		elif in_room:
-			guide_label.text = "Connected! Tap READY and wait for the host to start DUSTYARD."
+			guide_label.text = "Connected! Map: %s — Tap READY and wait for the host to start." % map_name
 		else:
 			guide_label.text = "To join on LAN, enter the Host phone's LAN IP, Port 7777, and Room ID."
 

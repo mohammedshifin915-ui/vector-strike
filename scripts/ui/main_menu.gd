@@ -1,7 +1,7 @@
 extends Control
 ## Main Menu scene for VECTOR STRIKE.
 
-const DUSTYARD_SCENE := "res://scenes/maps/dustyard/dustyard.tscn"
+const MAP_SELECT_SCENE := "res://scenes/ui/map_select_menu.tscn"
 const LOBBY_SCENE := "res://scenes/ui/lobby_menu.tscn"
 
 @onready var play_button: Button = $CenterBox/PlayButton
@@ -22,8 +22,8 @@ func _ready() -> void:
 
 func _on_play_pressed() -> void:
 	InputManager.reset_inputs()
-	GameStateManager.transition_to(GameStateManager.State.PLAYING_OFFLINE)
-	await SceneManager.change_scene(DUSTYARD_SCENE)
+	GameStateManager.transition_to(GameStateManager.State.MAIN_MENU)
+	await SceneManager.change_scene(MAP_SELECT_SCENE)
 
 
 func _on_lobby_pressed() -> void:

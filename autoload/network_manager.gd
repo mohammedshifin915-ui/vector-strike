@@ -19,6 +19,7 @@ signal host_disconnected(reason: String)
 
 const DUSTYARD_SCENE := "res://scenes/maps/dustyard/dustyard.tscn"
 const LOBBY_SCENE := "res://scenes/ui/lobby_menu.tscn"
+const MapRegistryScript := preload("res://scripts/maps/map_registry.gd")
 const CONNECT_TIMEOUT_SEC := 8.0
 const CONNECT_RATE_WINDOW_SEC := 2.0
 const HEALTH_LOG_INTERVAL_SEC := 30.0
@@ -32,6 +33,7 @@ var room_info: Dictionary = {
 	"lan_ip": "127.0.0.1",
 	"port": NetworkProtocol.DEFAULT_PORT,
 	"max_players": 2,
+	"map_id": "arena_01",
 	"in_match": false,
 }
 var room_players: Dictionary = {} # peer_id (int) -> { "name": String, "ready": bool, "team_id": int }
@@ -102,12 +104,16 @@ func host_room(
 	max_players: int = 2,
 	room_id: String = "",
 	server_name: String = "VECTOR STRIKE ARENA",
-	public_address: String = "127.0.0.1"
+	public_address: String = "127.0.0.1",
+	map_id: String = "arena_01"
 ) -> Error:
 	disconnect_from_match(false)
 	last_error = ""
 	if port < 1 or port > 65535:
 		_set_error("Invalid server UDP port: %d." % port)
+		return ERR_INVALID_PARAMETER
+	if not MapRegistryScript.is_valid_map(map_id):
+		_set_error("Unknown map ID: '%s'." % map_id)
 		return ERR_INVALID_PARAMETER
 
 	var clamped_cap := clampi(max_players, 2, 16)
@@ -140,6 +146,7 @@ func host_room(
 		"lan_ip": lan_ip,
 		"port": port,
 		"max_players": clamped_cap,
+		"map_id": map_id,
 		"in_match": false,
 	}
 	room_players.clear()
@@ -283,6 +290,17 @@ func get_local_lan_ip() -> String:
 	return fallback_ipv4 if not fallback_ipv4.is_empty() else "127.0.0.1"
 
 
+func set_host_map(map_id: String) -> bool:
+	if not is_online_match() or not multiplayer.is_server():
+		return false
+	if not MapRegistryScript.is_valid_map(map_id):
+		_set_error("Rejected unknown map ID: '%s'." % map_id)
+		return false
+	room_info["map_id"] = map_id
+	_broadcast_room_state()
+	return true
+
+
 func host_start_match(force: bool = false) -> bool:
 	if not is_online_match() or not multiplayer.is_server():
 		return false
@@ -291,19 +309,28 @@ func host_start_match(force: bool = false) -> bool:
 		last_error = msg
 		room_start_blocked.emit(msg)
 		return false
+	var mid := str(room_info.get("map_id", "arena_01"))
+	var target_scene := MapRegistryScript.get_map_scene(mid)
+	if target_scene.is_empty():
+		_set_error("Invalid room map ID: '%s'." % mid)
+		return false
 	room_info["in_match"] = true
 	_broadcast_room_state()
 	_sync_lobby_to_supabase(false)
-	_log_server("match_start", {"room_id": room_info.get("room_id", ""), "players": room_players.size()})
-	client_start_match.rpc(DUSTYARD_SCENE)
+	_log_server("match_start", {"room_id": room_info.get("room_id", ""), "players": room_players.size(), "map_id": mid})
+	client_start_match.rpc(target_scene)
 	return true
 
 
 func host_restart_match() -> void:
 	if not is_online_match() or not multiplayer.is_server():
 		return
-	_log_server("match_restart", {"room_id": room_info.get("room_id", ""), "players": room_players.size()})
-	client_start_match.rpc(DUSTYARD_SCENE)
+	var mid := str(room_info.get("map_id", "arena_01"))
+	var target_scene := MapRegistryScript.get_map_scene(mid)
+	if target_scene.is_empty():
+		return
+	_log_server("match_restart", {"room_id": room_info.get("room_id", ""), "players": room_players.size(), "map_id": mid})
+	client_start_match.rpc(target_scene)
 
 
 func host_return_to_lobby() -> void:
@@ -363,7 +390,9 @@ func server_register_client(player_name: String, requested_room_id: String = "")
 	_broadcast_room_state()
 	_sync_lobby_to_supabase(false)
 	if bool(room_info.get("in_match", false)):
-		client_start_match.rpc_id(sender_id, DUSTYARD_SCENE)
+		var target_scene := MapRegistryScript.get_map_scene(str(room_info.get("map_id", "arena_01")))
+		if not target_scene.is_empty():
+			client_start_match.rpc_id(sender_id, target_scene)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -393,6 +422,9 @@ func client_sync_room(info: Dictionary, players: Dictionary) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func client_start_match(scene_path: String) -> void:
+	if not MapRegistryScript.is_valid_scene_path(scene_path):
+		_set_error("Rejected unknown map scene: '%s'." % scene_path)
+		return
 	GameStateManager.transition_to(GameStateManager.State.PLAYING_ONLINE)
 	match_started.emit(scene_path)
 	SceneManager.change_scene(scene_path)

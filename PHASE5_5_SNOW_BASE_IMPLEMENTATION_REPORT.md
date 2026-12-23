@@ -27,3 +27,8 @@
 ## 4. Visual Inspection & Android Optimization
 - Inspected 5 rendered `1280×720` `gl_compatibility` viewpoints (`sb_overview.png`, `sb_main_complex.png`, `sb_comms.png`, `sb_hangar.png`, `sb_research_supply.png`) confirming clean lighting, zero floating geometry, and clear sightlines.
 - Dedicated server mode skips all visual dressing and snow particles.
+
+## 5. Map Access & Selection Integration
+- **Authoritative Registry (`scripts/maps/map_registry.gd`):** Registers `arena_01` (`DUSTYARD`) and `arena_02` (`SNOW BASE`) with scene paths, descriptions, and actual rendered preview screenshots (`assets/textures/ui/map_previews/`).
+- **Offline Map Selection (`scenes/ui/map_select_menu.tscn`, `scripts/ui/map_select_menu.gd`, `scripts/ui/main_menu.gd`):** Main Menu `PLAY` opens the Map Selection screen with highlighted DUSTYARD and SNOW BASE preview cards, `BACK`, and `PLAY MATCH`.
+- **LAN Authoritative Sync (`autoload/network_manager.gd`, `scripts/ui/lobby_menu.gd`, `scenes/ui/lobby_menu.tscn`):** Added `MapOption` for the host; `room_info["map_id"]` is host-authoritative, unknown map IDs are rejected safely, and all connected clients load the host-selected map scene on match start/restart/late-join.

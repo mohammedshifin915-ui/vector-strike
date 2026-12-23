@@ -1,0 +1,127 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/map_select_menu.gd" id="1_msel"]
+
+[node name="MapSelectMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_msel")
+
+[node name="BG" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.07, 0.1, 1)
+
+[node name="RootPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = 24.0
+offset_right = -36.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="RootPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="HeaderLabel" type="Label" parent="RootPanel/VBox"]
+layout_mode = 2
+text = "SELECT DEPLOYMENT MAP"
+horizontal_alignment = 1
+
+[node name="CardsRow" type="HBoxContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="DustyardCard" type="PanelContainer" parent="RootPanel/VBox/CardsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="RootPanel/VBox/CardsRow/DustyardCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Preview" type="TextureRect" parent="RootPanel/VBox/CardsRow/DustyardCard/VBox"]
+custom_minimum_size = Vector2(0, 220)
+layout_mode = 2
+size_flags_vertical = 3
+expand_mode = 1
+stretch_mode = 6
+
+[node name="TitleLabel" type="Label" parent="RootPanel/VBox/CardsRow/DustyardCard/VBox"]
+layout_mode = 2
+text = "DUSTYARD (arena_01)"
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="RootPanel/VBox/CardsRow/DustyardCard/VBox"]
+layout_mode = 2
+text = "Green industrial military yard with warehouses, containers and balanced lanes."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="SelectButton" type="Button" parent="RootPanel/VBox/CardsRow/DustyardCard/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "SELECTED"
+
+[node name="SnowBaseCard" type="PanelContainer" parent="RootPanel/VBox/CardsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="RootPanel/VBox/CardsRow/SnowBaseCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Preview" type="TextureRect" parent="RootPanel/VBox/CardsRow/SnowBaseCard/VBox"]
+custom_minimum_size = Vector2(0, 220)
+layout_mode = 2
+size_flags_vertical = 3
+expand_mode = 1
+stretch_mode = 6
+
+[node name="TitleLabel" type="Label" parent="RootPanel/VBox/CardsRow/SnowBaseCard/VBox"]
+layout_mode = 2
+text = "SNOW BASE (arena_02)"
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="RootPanel/VBox/CardsRow/SnowBaseCard/VBox"]
+layout_mode = 2
+text = "Remote Arctic military installation with snowdrifts, hangar and research lab."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="SelectButton" type="Button" parent="RootPanel/VBox/CardsRow/SnowBaseCard/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "SELECT SNOW BASE"
+
+[node name="FooterRow" type="HBoxContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BackButton" type="Button" parent="RootPanel/VBox/FooterRow"]
+custom_minimum_size = Vector2(180, 52)
+layout_mode = 2
+text = "BACK"
+
+[node name="Spacer" type="Control" parent="RootPanel/VBox/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PlayButton" type="Button" parent="RootPanel/VBox/FooterRow"]
+custom_minimum_size = Vector2(220, 52)
+layout_mode = 2
+text = "PLAY MATCH"
