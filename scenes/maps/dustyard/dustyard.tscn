@@ -473,6 +473,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0, 48)
 [node name="CentralCrossBarrier" parent="NavigationRegion3D/CentralYard" instance=ExtResource("15_bar")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 14, 0, 10)
 
+[node name="WestFlankBarrier" parent="NavigationRegion3D/CentralYard" instance=ExtResource("15_bar")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -56, 0, 0)
+
+[node name="EastFlankBarrier" parent="NavigationRegion3D/CentralYard" instance=ExtResource("15_bar")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 56, 0, 0)
+
 [node name="GeneratorStation" type="Node3D" parent="NavigationRegion3D"]
 
 [node name="Generator_01" parent="NavigationRegion3D/GeneratorStation" instance=ExtResource("14_gen")]

@@ -169,6 +169,8 @@ func _on_find_join_pressed() -> void:
 	if code.is_empty():
 		_show_validation_error("Enter a Room ID to look up.")
 		return
+	if find_join_button != null:
+		find_join_button.disabled = true
 	if status_label != null:
 		status_label.text = "Status: Looking up Room ID '%s'..." % code
 		status_label.modulate = Color.WHITE
@@ -176,15 +178,23 @@ func _on_find_join_pressed() -> void:
 
 
 func _on_refresh_rooms_pressed() -> void:
+	if refresh_rooms_button != null:
+		refresh_rooms_button.disabled = true
+		refresh_rooms_button.text = "LOADING..."
+	if join_selected_button != null:
+		join_selected_button.disabled = true
+	if online_rooms_list != null:
+		online_rooms_list.clear()
+		online_rooms_list.add_item("Loading online rooms...")
 	if status_label != null:
 		status_label.text = "Status: Fetching available online rooms..."
 		status_label.modulate = Color.WHITE
 	_matchmaking.call("fetch_available_rooms")
 
 
-func _on_online_room_selected(_index: int) -> void:
+func _on_online_room_selected(index: int) -> void:
 	if join_selected_button != null:
-		join_selected_button.disabled = false
+		join_selected_button.disabled = index < 0 or index >= _discovered_rooms.size()
 
 
 func _on_join_selected_pressed() -> void:
@@ -201,6 +211,11 @@ func _on_join_selected_pressed() -> void:
 
 
 func _on_room_lookup_succeeded(room_data: Dictionary) -> void:
+	if find_join_button != null:
+		find_join_button.disabled = false
+	if refresh_rooms_button != null:
+		refresh_rooms_button.disabled = false
+		refresh_rooms_button.text = "REFRESH"
 	var endpoint := str(room_data.get("server_endpoint", ""))
 	var port := int(room_data.get("udp_port", NetworkProtocol.DEFAULT_PORT))
 	var code := str(room_data.get("join_code", ""))
@@ -215,23 +230,37 @@ func _on_room_lookup_succeeded(room_data: Dictionary) -> void:
 
 
 func _on_room_lookup_failed(reason: String) -> void:
-	_show_validation_error(reason)
+	if find_join_button != null:
+		find_join_button.disabled = false
+	if refresh_rooms_button != null:
+		refresh_rooms_button.disabled = false
+		refresh_rooms_button.text = "RETRY"
+	if online_rooms_list != null and _discovered_rooms.is_empty():
+		online_rooms_list.clear()
+		online_rooms_list.add_item("Online discovery unavailable. Use LAN IP above or tap RETRY.")
+	_show_validation_error("%s (LAN IP join still available)" % reason)
 
 
 func _on_rooms_listed(rooms: Array) -> void:
 	_discovered_rooms = rooms
+	if refresh_rooms_button != null:
+		refresh_rooms_button.disabled = false
+		refresh_rooms_button.text = "REFRESH"
 	if online_rooms_list != null:
 		online_rooms_list.clear()
-		for r: Variant in rooms:
-			if r is Dictionary:
-				var d := r as Dictionary
-				online_rooms_list.add_item("[%s] %s — %d/%d (%s)" % [
-					str(d.get("join_code", "-")),
-					str(d.get("server_name", "VECTOR STRIKE")),
-					int(d.get("current_players", 0)),
-					int(d.get("max_players", 8)),
-					str(d.get("status", "waiting")),
-				])
+		if rooms.is_empty():
+			online_rooms_list.add_item("No active online servers found. Host or join via LAN IP.")
+		else:
+			for r: Variant in rooms:
+				if r is Dictionary:
+					var d := r as Dictionary
+					online_rooms_list.add_item("[%s] %s — %d/%d (%s)" % [
+						str(d.get("join_code", "-")),
+						str(d.get("server_name", "VECTOR STRIKE")),
+						int(d.get("current_players", 0)),
+						int(d.get("max_players", 8)),
+						str(d.get("status", "waiting")),
+					])
 	if join_selected_button != null:
 		join_selected_button.disabled = true
 	if status_label != null:

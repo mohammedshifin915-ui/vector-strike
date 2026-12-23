@@ -1,14 +1,31 @@
 # VECTOR STRIKE — Future Maps & DUSTYARD Evolution Plan
 
-## 1. DUSTYARD (`arena_01`) — Ongoing Phase 4.5 / 4.6 / 4.7A / 4.8 Detailing
-- Preserved `180 x 150` dimensions, 5 zones (`Warehouse Zone`, `Container Yard`, `Central Yard`, `Generator Station`, `Loading Dock`), `12` balanced `SpawnPoint` markers, and `NavigationRegion3D`.
-- Added flank cover crates (`FlankCrateWest`, `FlankCrateEast`), `CentralGantryBeam` architectural framing over Central Yard, west-side lane barriers (`NorthLaneBarrier`, `SouthLaneBarrier`), symmetric east-side lane cover (`NorthLaneCoverCrate`, `SouthLaneCoverCrate`), and Phase 4.8 mid-yard crossfire barrier (`CentralCrossBarrier`) with zero extra real-time lights.
-- Verified multiplayer spawning across all 12 `SpawnPoint` positions (`arena_map.gd` team/distance-aware selection).
+## 1. DUSTYARD (`arena_01`) — Ongoing Phase 4.5–4.9 Detailing
+- **Dimensions & Zones:** Preserved `180 x 150` dimensions, 5 zones (`Warehouse Zone`, `Container Yard`, `Central Yard`, `Generator Station`, `Loading Dock`), `12` balanced `SpawnPoint` markers, and `NavigationRegion3D`.
+- **Combat Flow & Cover:**
+  - `CentralYard`: `FlankCrateWest`, `FlankCrateEast`, `CentralGantryBeam`, and `CentralCrossBarrier` (Phase 4.8) break long central sightlines for Assault Rifle vs. Shotgun balance.
+  - **North/South Lanes:** `NorthLaneBarrier` / `SouthLaneBarrier` (West) paired symmetrically with `NorthLaneCoverCrate` / `SouthLaneCoverCrate` (East).
+  - **West/East Flanks (Phase 4.9):** `WestFlankBarrier` (`-56, 0, 0`) and `EastFlankBarrier` (`56, 0, 0`) provide spawn-exit cover and prevent spawn-to-spawn sniping along the outer perimeter.
+- **Android Optimization:** Zero extra real-time lights; shared modular materials (`mat_concrete.tres`, `mat_weathered_steel.tres`) and `visibility_range_end` LOD culling.
 
-## 2. Planned Future Arenas
+---
 
-| Map ID | Name | Theme | Target Size | Status & Planned Layout |
-|---|---|---|---|---|
-| `arena_02` | **Snow Base** | Arctic Research Outpost | `180 x 150` | **Design & Greybox Spec Ready:** Heated interior bunker, snowy ridge sightlines, helipad hub, visibility-balanced fog, 12 balanced spawn points |
-| `arena_03` | **City Arena** | Neo-Industrial Courtyard | `200 x 160` | **Greybox Blockout Planned:** Multi-story storefronts, skybridge walkways, central plaza, flanking alleys |
-| `arena_04` | **Military Base** | Fortified Airfield Hangar | `220 x 180` | **Concept & Lane Design Planned:** Dual hangars, radar tower overwatch, tarmac cover lanes, armored vehicle props |
+## 2. Planned Future Arenas (Roadmap)
+
+### `arena_02` — Snow Base (Arctic Research Outpost)
+- **Target Size:** `180 x 150` | **Status:** Design & Greybox Spec Ready
+- **Layout & Flow:** Central heated research bunker with two side entrances, elevated snow-ridge flank paths, and a recessed helipad hub for high-risk power-position fights.
+- **Cover & Spawns:** 12 perimeter spawns tucked behind snow berms and cargo sleds; insulated crate clusters inside the bunker.
+- **Android Performance:** Shared snow/ice/steel materials, distance fog (`visibility_range_end = 95`), baked directional light, single shadow-casting sun.
+
+### `arena_03` — City Arena (Neo-Industrial Courtyard)
+- **Target Size:** `200 x 160` | **Status:** Greybox Blockout Planned
+- **Layout & Flow:** Multi-story storefront facades framing a central plaza, connected by two overhead skybridges and narrow flanking alleys for close-quarters Shotgun/Pistol play.
+- **Cover & Spawns:** Concrete planters, delivery vans (static box colliders), and kiosks; 12–16 spawns distributed across 4 corner courtyards.
+- **Android Performance:** Strict draw-call budget (`< 120` batches), merged static building blocks, no interior dynamic point lights.
+
+### `arena_04` — Military Base (Fortified Airfield Hangar)
+- **Target Size:** `220 x 180` | **Status:** Concept & Lane Design Planned
+- **Layout & Flow:** Dual opposing aircraft hangars separated by an open tarmac, with a central radar-tower catwalk offering overwatch at the cost of exposed approaches.
+- **Cover & Spawns:** Sandbag walls, fuel barrels, and armored transport hulls forming staggered push lanes; 12–16 spawns behind hangar blast doors.
+- **Android Performance:** Texture atlas sharing across hangar walls and tarmac props, aggressive LOD on distant perimeter fencing.

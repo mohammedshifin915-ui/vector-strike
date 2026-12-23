@@ -60,7 +60,7 @@ func register_lobby(
 		"is_private": is_private,
 		"last_heartbeat_at": Time.get_datetime_string_from_system(true) + "Z",
 	}
-	return _send_rest("match_lobbies", HTTPClient.METHOD_POST, payload)
+	return _send_rest("match_lobbies?on_conflict=join_code", HTTPClient.METHOD_POST, payload, "resolution=merge-duplicates,return=minimal")
 
 
 func update_lobby_state(room_id: String, current_players: int, max_players: int, status: String) -> bool:
@@ -127,7 +127,7 @@ func _compute_effective_status(base_status: String, current_players: int, max_pl
 	return base_status
 
 
-func _send_rest(resource_path: String, method: HTTPClient.Method, payload: Dictionary) -> bool:
+func _send_rest(resource_path: String, method: HTTPClient.Method, payload: Dictionary, prefer_header: String = "return=minimal") -> bool:
 	if not is_reporter_enabled():
 		return false
 	var http := HTTPRequest.new()
@@ -137,7 +137,7 @@ func _send_rest(resource_path: String, method: HTTPClient.Method, payload: Dicti
 	var headers := PackedStringArray([
 		"Content-Type: application/json",
 		"Content-Profile: vector_strike",
-		"Prefer: return=minimal",
+		"Prefer: " + prefer_header,
 		"apikey: " + _service_role_key,
 		"Authorization: Bearer " + _service_role_key,
 	])
