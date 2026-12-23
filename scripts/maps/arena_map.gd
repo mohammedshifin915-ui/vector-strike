@@ -19,6 +19,7 @@ var _spawn_points: Array[Marker3D] = []
 
 
 func _ready() -> void:
+	InputManager.reset_inputs()
 	_collect_spawn_points()
 
 	if spawn_local_player_on_ready and not GameStateManager.is_dedicated_server:
@@ -40,11 +41,13 @@ func _spawn_offline_bots() -> void:
 		var bot := bot_scene.instantiate() as PlayerController
 		if bot == null:
 			continue
+		var spawn_xform := get_spawn_transform(2, avoid)
 		bot.peer_id = bot_peer_id
 		bot.is_bot = true
 		bot.name = "Bot_%d" % (i + 1)
+		bot.transform = Transform3D(Basis.IDENTITY, spawn_xform.origin)
 		add_child(bot)
-		bot.global_transform = get_spawn_transform(2, avoid)
+		bot.apply_spawn_orientation(spawn_xform.basis.get_euler().y)
 
 
 func get_spawn_points(team_id: int = 0) -> Array[Marker3D]:
@@ -91,12 +94,12 @@ func spawn_player(peer_id: int, team_id: int = 0) -> PlayerController:
 	var player := player_scene.instantiate() as PlayerController
 	if player == null:
 		return null
+	var spawn_xform := get_spawn_transform(team_id, avoid)
 	player.peer_id = peer_id
 	player.name = "Player_%d" % peer_id
-	player.global_transform = get_spawn_transform(team_id, avoid)
+	player.transform = Transform3D(Basis.IDENTITY, spawn_xform.origin)
 	add_child(player)
-	if player.camera_rig != null:
-		player.camera_rig.snap_to_target()
+	player.apply_spawn_orientation(spawn_xform.basis.get_euler().y)
 	return player
 
 

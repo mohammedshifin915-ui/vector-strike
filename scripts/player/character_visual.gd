@@ -8,6 +8,7 @@ const COMBAT_ANIMS_PATH := "res://assets/animations/humanoid_combat_anims.res"
 @export var move_blend_speed: float = 10.0
 
 var weapon_socket: Marker3D
+var _hand_anchor: Marker3D
 var _model_root: Node3D
 var _skeleton: Skeleton3D
 var _anim_player: AnimationPlayer
@@ -20,6 +21,13 @@ var _is_dead: bool = false
 func _ready() -> void:
 	if model_scene != null:
 		_setup_character(model_scene)
+
+
+func _process(_delta: float) -> void:
+	if weapon_socket != null and _hand_anchor != null and not _is_dead and is_inside_tree():
+		# Follow hand bone position while keeping weapon orientation aligned to VisualRoot (-Z forward, +Y up).
+		weapon_socket.global_position = _hand_anchor.global_position
+		weapon_socket.rotation = Vector3.ZERO
 
 
 func _setup_character(scene: PackedScene) -> void:
@@ -49,14 +57,18 @@ func _setup_character(scene: PackedScene) -> void:
 func _setup_weapon_socket() -> void:
 	weapon_socket = Marker3D.new()
 	weapon_socket.name = "WeaponSocket"
+	add_child(weapon_socket)
+
+	_hand_anchor = Marker3D.new()
+	_hand_anchor.name = "HandAnchor"
 	if _skeleton != null and _skeleton.find_bone("RightHand") != -1:
 		var bone_att := BoneAttachment3D.new()
 		bone_att.name = "RightHandAttachment"
 		bone_att.bone_name = "RightHand"
 		_skeleton.add_child(bone_att)
-		bone_att.add_child(weapon_socket)
+		bone_att.add_child(_hand_anchor)
 	else:
-		add_child(weapon_socket)
+		add_child(_hand_anchor)
 
 
 func _setup_animation_tree() -> void:

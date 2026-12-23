@@ -66,6 +66,21 @@ func _run_cycles() -> void:
 		var cam := get_viewport().get_camera_3d()
 		if cam == null or not is_instance_valid(cam):
 			errors.append("Cycle %d: No active Camera3D." % cycle)
+		if not player.rotation.is_equal_approx(Vector3.ZERO):
+			errors.append("Cycle %d: Player.rotation not zero (%s) — double-rotation risk!" % [cycle, player.rotation])
+		if player.camera_rig != null and not is_equal_approx(player.camera_rig.get_yaw(), player.visual_root.rotation.y):
+			errors.append("Cycle %d: Camera yaw (%.2f) != VisualRoot yaw (%.2f)." % [cycle, player.camera_rig.get_yaw(), player.visual_root.rotation.y])
+
+		# Verify all 3 weapons align straight forward relative to VisualRoot
+		if cycle == 1:
+			for slot in range(player.weapon_controller.weapon_loadout.size()):
+				player.weapon_controller.switch_weapon(slot)
+				var active := player.weapon_controller.get("_active_model") as Node3D
+				var mesh := active.get_child(0).get_child(0) as MeshInstance3D
+				var local_basis := player.visual_root.global_transform.basis.inverse() * mesh.global_transform.basis.orthonormalized()
+				if local_basis.x.distance_to(Vector3(0, 0, -1)) > 0.05 or local_basis.z.distance_to(Vector3(0, 1, 0)) > 0.05:
+					errors.append("Cycle %d: Weapon slot %d misaligned: barrel=%s up=%s" % [cycle, slot, local_basis.x, local_basis.z])
+			player.weapon_controller.switch_weapon(0)
 
 		# 4-direction joystick check
 		for dir in [Vector2(0, -1), Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0)]:

@@ -106,6 +106,14 @@ func set_ai_input(move_input: Vector2, jump_pressed: bool, target_yaw: float) ->
 	_external_look_yaw = target_yaw
 
 
+func apply_spawn_orientation(yaw: float) -> void:
+	rotation = Vector3.ZERO
+	if visual_root != null:
+		visual_root.rotation.y = yaw
+	if camera_rig != null and is_local_controlled():
+		camera_rig.set_yaw_and_snap(yaw)
+
+
 func fire_from_camera() -> bool:
 	if weapon_controller == null or (health_component != null and health_component.is_dead):
 		return false
@@ -113,10 +121,25 @@ func fire_from_camera() -> bool:
 	var ray_dir := -visual_root.global_transform.basis.z if visual_root != null else Vector3.FORWARD
 	if camera_rig != null and camera_rig.camera != null and is_local_controlled():
 		var cam := camera_rig.camera
-		ray_origin = cam.global_position
-		ray_dir = -cam.global_transform.basis.z
-		if visual_root != null:
-			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, camera_rig.get_yaw(), 0.45)
+		var cam_origin := cam.global_position
+		var cam_dir := -cam.global_transform.basis.z
+		var aim_point := cam_origin + cam_dir * 100.0
+		var space := get_world_3d().direct_space_state
+		if space != null:
+			var query := PhysicsRayQueryParameters3D.create(cam_origin, aim_point, CombatResolver.WORLD_AND_ACTORS_MASK)
+			query.exclude = [get_rid()]
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty():
+				aim_point = hit["position"]
+		var muzzle := weapon_controller.get_muzzle_world_position()
+		ray_origin = muzzle if muzzle != Vector3.ZERO else global_position + Vector3(0.0, 1.4, 0.0)
+		var to_aim := aim_point - ray_origin
+		if to_aim.length_squared() > 0.01:
+			ray_dir = to_aim.normalized()
+			if visual_root != null:
+				visual_root.rotation.y = atan2(-ray_dir.x, -ray_dir.z)
+		else:
+			ray_dir = cam_dir
 	return weapon_controller.try_fire(self, peer_id, ray_origin, ray_dir)
 
 
@@ -229,12 +252,12 @@ func _respawn() -> void:
 		for other in PlayerManager.get_all_players():
 			if other != self and other is Node3D:
 				avoid.append((other as Node3D).global_position)
-		global_transform = arena.call("get_spawn_transform", 0, avoid)
+		var spawn_xform: Transform3D = arena.call("get_spawn_transform", 0, avoid)
+		global_position = spawn_xform.origin
+		apply_spawn_orientation(spawn_xform.basis.get_euler().y)
 	if health_component != null:
 		health_component.reset_health()
 	if weapon_controller != null:
 		weapon_controller.reset_ammo()
 	if visual_root != null:
 		visual_root.reset_alive()
-	if camera_rig != null:
-		camera_rig.snap_to_target()

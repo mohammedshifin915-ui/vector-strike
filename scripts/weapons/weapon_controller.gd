@@ -48,6 +48,14 @@ func _process(delta: float) -> void:
 			_finish_reload()
 
 
+func get_muzzle_world_position() -> Vector3:
+	if _muzzle_flash != null and _muzzle_flash.is_inside_tree():
+		return _muzzle_flash.global_position
+	if _weapon_socket != null and _weapon_socket.is_inside_tree():
+		return _weapon_socket.global_position
+	return Vector3.ZERO
+
+
 func get_current_weapon() -> WeaponData:
 	if weapon_loadout.is_empty():
 		return null
