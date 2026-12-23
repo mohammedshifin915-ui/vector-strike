@@ -458,6 +458,12 @@ material_override = ExtResource("9_steel")
 mesh = SubResource("BoxMesh_overpass")
 visibility_range_end = 110.0
 
+[node name="NorthLaneBarrier" parent="NavigationRegion3D/CentralYard" instance=ExtResource("15_bar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -22, 0, -48)
+
+[node name="SouthLaneBarrier" parent="NavigationRegion3D/CentralYard" instance=ExtResource("15_bar")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 48)
+
 [node name="GeneratorStation" type="Node3D" parent="NavigationRegion3D"]
 
 [node name="Generator_01" parent="NavigationRegion3D/GeneratorStation" instance=ExtResource("14_gen")]

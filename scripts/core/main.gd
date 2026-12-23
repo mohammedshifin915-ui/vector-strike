@@ -2,6 +2,9 @@ extends Node
 ## Main entry point routing between dedicated server mode and Android/Desktop client.
 
 const ARENA_SCENE_PATH := "res://scenes/maps/dustyard/dustyard.tscn"
+const SupabaseServerReporterScript := preload("res://scripts/networking/supabase_server_reporter.gd")
+
+var _server_reporter: Node
 
 
 func _ready() -> void:
@@ -20,13 +23,26 @@ func _notification(what: int) -> void:
 func _boot_dedicated_server() -> void:
 	var port := _parse_int_arg("--port=", int(ConfigManager.get_value("network", "default_server_port", NetworkProtocol.DEFAULT_PORT)))
 	var max_players := _parse_int_arg("--max-players=", NetworkProtocol.MAX_CLIENTS)
-	var room_id := _parse_str_arg("--room-id=", "VS-DEDICATED")
+	var room_id := _parse_str_arg("--room-id=", "VS-PUBLIC-01")
+	var server_name := _parse_str_arg("--server-name=", "VECTOR STRIKE ARENA")
+	var public_address := _parse_str_arg("--public-address=", "127.0.0.1")
 
-	var err := NetworkManager.host_room(port, max_players, room_id)
+	if port < 1 or port > 65535:
+		push_error("[DedicatedServer] Invalid --port=%d (must be 1..65535)." % port)
+		get_tree().quit(1)
+		return
+
+	_server_reporter = SupabaseServerReporterScript.new()
+	_server_reporter.name = "SupabaseServerReporter"
+	add_child(_server_reporter)
+
+	var err := NetworkManager.host_room(port, max_players, room_id, server_name, public_address)
 	if err == OK:
 		NetworkManager.room_info["in_match"] = true
 		GameStateManager.transition_to(GameStateManager.State.PLAYING_ONLINE)
-		print("[DedicatedServer] READY | room=%s port=%d max_players=%d map=%s" % [room_id, port, max_players, ARENA_SCENE_PATH])
+		print("[DedicatedServer] READY | name='%s' addr=%s port=%d room=%s max_players=%d map=%s" % [
+			server_name, public_address, port, room_id, max_players, ARENA_SCENE_PATH
+		])
 		await get_tree().process_frame
 		await SceneManager.change_scene(ARENA_SCENE_PATH)
 	else:

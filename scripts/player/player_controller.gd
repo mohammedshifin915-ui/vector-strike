@@ -40,6 +40,7 @@ var _net_target_yaw: float = 0.0
 var _net_on_floor: bool = true
 var _net_is_aiming: bool = false
 var _client_fire_cooldown: float = 0.0
+var _server_next_fire_msec: int = 0
 
 
 func _ready() -> void:
@@ -234,10 +235,16 @@ func server_request_fire(ray_origin: Vector3, ray_dir: Vector3, slot: int) -> vo
 		return
 	if slot < 0 or slot >= weapon_controller.weapon_loadout.size():
 		return
+	var now_msec := Time.get_ticks_msec()
+	if now_msec < _server_next_fire_msec:
+		return
 	if weapon_controller.get_current_slot() != slot:
 		weapon_controller.switch_weapon(slot)
+	var w := weapon_controller.get_current_weapon()
+	var min_interval_msec := int(850.0 / maxf(0.1, w.fire_rate if w != null else 5.0))
 	var fired := weapon_controller.try_fire(self, peer_id, ray_origin, ray_dir.normalized())
 	if fired:
+		_server_next_fire_msec = now_msec + min_interval_msec
 		client_on_shot_fired.rpc(slot, weapon_controller.get_last_hit_actor())
 
 

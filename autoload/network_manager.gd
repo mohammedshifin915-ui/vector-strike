@@ -1,5 +1,5 @@
 extends Node
-## Unified ENet multiplayer lifecycle, room/lobby state, rate limiting, and connection manager.
+## Unified ENet multiplayer lifecycle, room/lobby state, rate limiting, and structured logging.
 
 enum ConnectionState {
 	DISCONNECTED,
@@ -16,12 +16,15 @@ signal peer_joined(peer_id: int)
 signal peer_left(peer_id: int)
 
 const DUSTYARD_SCENE := "res://scenes/maps/dustyard/dustyard.tscn"
+const LOBBY_SCENE := "res://scenes/ui/lobby_menu.tscn"
 const CONNECT_TIMEOUT_SEC := 8.0
 const CONNECT_RATE_WINDOW_SEC := 2.0
+const HEALTH_LOG_INTERVAL_SEC := 30.0
 
 var state: ConnectionState = ConnectionState.DISCONNECTED
 var last_error: String = ""
 var room_info: Dictionary = {
+	"server_name": "VECTOR STRIKE ARENA",
 	"room_id": "",
 	"host_ip": "127.0.0.1",
 	"port": NetworkProtocol.DEFAULT_PORT,
@@ -32,6 +35,7 @@ var room_players: Dictionary = {} # peer_id (int) -> { "name": String, "ready": 
 
 var _peer: ENetMultiplayerPeer
 var _connect_timer: float = 0.0
+var _health_timer: float = 0.0
 var _last_host: String = "127.0.0.1"
 var _last_port: int = NetworkProtocol.DEFAULT_PORT
 var _expected_room_id: String = ""
@@ -48,11 +52,31 @@ func _process(delta: float) -> void:
 		if _connect_timer <= 0.0:
 			_set_error("Connection timed out after %.0fs (%s:%d unreachable)." % [CONNECT_TIMEOUT_SEC, _last_host, _last_port])
 			disconnect_from_match(false)
+	elif state == ConnectionState.HOSTING and GameStateManager.is_dedicated_server:
+		_health_timer += delta
+		if _health_timer >= HEALTH_LOG_INTERVAL_SEC:
+			_health_timer = 0.0
+			_log_server("health", {
+				"room_id": room_info.get("room_id", ""),
+				"players": room_players.size(),
+				"max_players": room_info.get("max_players", 8),
+				"port": room_info.get("port", NetworkProtocol.DEFAULT_PORT),
+			})
 
 
-func host_room(port: int = NetworkProtocol.DEFAULT_PORT, max_players: int = 2, room_id: String = "") -> Error:
+func host_room(
+	port: int = NetworkProtocol.DEFAULT_PORT,
+	max_players: int = 2,
+	room_id: String = "",
+	server_name: String = "VECTOR STRIKE ARENA",
+	public_address: String = "127.0.0.1"
+) -> Error:
 	disconnect_from_match(false)
 	last_error = ""
+	if port < 1 or port > 65535:
+		_set_error("Invalid server UDP port: %d." % port)
+		return ERR_INVALID_PARAMETER
+
 	var clamped_cap := clampi(max_players, 2, 16)
 	_peer = ENetMultiplayerPeer.new()
 	var err := _peer.create_server(port, clamped_cap)
@@ -67,21 +91,28 @@ func host_room(port: int = NetworkProtocol.DEFAULT_PORT, max_players: int = 2, r
 	if resolved_id.is_empty():
 		resolved_id = "VS-%04d" % (randi() % 9000 + 1000)
 
+	var clean_sname := server_name.strip_edges().substr(0, 32)
+	if clean_sname.is_empty():
+		clean_sname = "VECTOR STRIKE ARENA"
+
 	room_info = {
+		"server_name": clean_sname,
 		"room_id": resolved_id,
-		"host_ip": "127.0.0.1",
+		"host_ip": public_address.strip_edges(),
 		"port": port,
 		"max_players": clamped_cap,
 		"in_match": false,
 	}
 	room_players.clear()
 	_ip_connect_timestamps.clear()
+	_health_timer = 0.0
 
 	if not GameStateManager.is_dedicated_server:
 		var pname := str(PlayerManager.local_profile.get("display_name", "Host"))
 		room_players[1] = {"name": pname, "ready": true, "team_id": 1}
 
-	_set_state(ConnectionState.HOSTING, "Hosting %s on UDP %d (max %d)" % [resolved_id, port, clamped_cap])
+	_set_state(ConnectionState.HOSTING, "Hosting %s (%s) on UDP %d (max %d)" % [clean_sname, resolved_id, port, clamped_cap])
+	_log_server("server_started", {"server_name": clean_sname, "room_id": resolved_id, "port": port, "max_players": clamped_cap})
 	room_updated.emit(room_info, room_players)
 	return OK
 
@@ -132,7 +163,7 @@ func disconnect_from_match(emit_state: bool = true) -> void:
 
 func shutdown_server() -> void:
 	if state == ConnectionState.HOSTING:
-		print("[NetworkManager] Shutting down server cleanly...")
+		_log_server("server_shutdown", {"room_id": room_info.get("room_id", ""), "players": room_players.size()})
 	disconnect_from_match(true)
 
 
@@ -154,7 +185,24 @@ func host_start_match() -> void:
 		return
 	room_info["in_match"] = true
 	_broadcast_room_state()
+	_log_server("match_start", {"room_id": room_info.get("room_id", ""), "players": room_players.size()})
 	client_start_match.rpc(DUSTYARD_SCENE)
+
+
+func host_restart_match() -> void:
+	if not is_online_match() or not multiplayer.is_server():
+		return
+	_log_server("match_restart", {"room_id": room_info.get("room_id", ""), "players": room_players.size()})
+	client_start_match.rpc(DUSTYARD_SCENE)
+
+
+func host_return_to_lobby() -> void:
+	if not is_online_match() or not multiplayer.is_server():
+		return
+	room_info["in_match"] = false
+	_broadcast_room_state()
+	_log_server("return_to_lobby", {"room_id": room_info.get("room_id", "")})
+	client_return_to_lobby.rpc(LOBBY_SCENE)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -165,6 +213,7 @@ func server_register_client(player_name: String, requested_room_id: String = "")
 	var req_id := requested_room_id.strip_edges()
 	var active_id := str(room_info.get("room_id", ""))
 	if not req_id.is_empty() and not active_id.is_empty() and req_id != active_id:
+		_log_server("reject_room_mismatch", {"peer_id": sender_id, "requested": req_id, "expected": active_id})
 		client_reject_connection.rpc_id(sender_id, "Room ID mismatch (expected '%s')." % active_id)
 		_peer.disconnect_peer(sender_id, false)
 		return
@@ -174,6 +223,7 @@ func server_register_client(player_name: String, requested_room_id: String = "")
 		clean_name = "Pilot_%d" % sender_id
 	var team_id := 1 if (room_players.size() % 2 == 0) else 2
 	room_players[sender_id] = {"name": clean_name, "ready": false, "team_id": team_id}
+	_log_server("peer_registered", {"peer_id": sender_id, "name": clean_name, "team_id": team_id})
 	_broadcast_room_state()
 	if bool(room_info.get("in_match", false)):
 		client_start_match.rpc_id(sender_id, DUSTYARD_SCENE)
@@ -211,6 +261,12 @@ func client_start_match(scene_path: String) -> void:
 	SceneManager.change_scene(scene_path)
 
 
+@rpc("authority", "call_local", "reliable")
+func client_return_to_lobby(scene_path: String) -> void:
+	GameStateManager.transition_to(GameStateManager.State.LOBBY)
+	SceneManager.change_scene(scene_path)
+
+
 func _broadcast_room_state() -> void:
 	client_sync_room.rpc(room_info, room_players)
 
@@ -243,7 +299,6 @@ func _unbind_multiplayer_signals() -> void:
 
 func _on_peer_connected(peer_id: int) -> void:
 	if multiplayer.is_server():
-		# Basic per-IP connection rate limiting (skip loopback for local multi-client testing).
 		var enet_peer := _peer.get_peer(peer_id)
 		if enet_peer != null:
 			var remote_ip := enet_peer.get_remote_address()
@@ -251,7 +306,7 @@ func _on_peer_connected(peer_id: int) -> void:
 				var now := Time.get_unix_time_from_system()
 				var last_ts := float(_ip_connect_timestamps.get(remote_ip, 0.0))
 				if now - last_ts < CONNECT_RATE_WINDOW_SEC:
-					push_warning("[NetworkManager] Rate-limited rapid reconnect from %s (peer %d)." % [remote_ip, peer_id])
+					_log_server("rate_limit_disconnect", {"ip": remote_ip, "peer_id": peer_id})
 					_peer.disconnect_peer(peer_id, false)
 					return
 				_ip_connect_timestamps[remote_ip] = now
@@ -266,6 +321,7 @@ func _on_peer_connected(peer_id: int) -> void:
 func _on_peer_disconnected(peer_id: int) -> void:
 	if multiplayer.is_server():
 		room_players.erase(peer_id)
+		_log_server("peer_disconnected", {"peer_id": peer_id, "remaining": room_players.size()})
 		_broadcast_room_state()
 	peer_left.emit(peer_id)
 
@@ -299,3 +355,7 @@ func _set_error(msg: String) -> void:
 func _set_state(new_state: ConnectionState, detail: String) -> void:
 	state = new_state
 	connection_state_changed.emit(state, detail)
+
+
+func _log_server(event_name: String, fields: Dictionary) -> void:
+	print("[SERVER_EVENT] ts=%s event=%s data=%s" % [Time.get_datetime_string_from_system(true), event_name, JSON.stringify(fields)])

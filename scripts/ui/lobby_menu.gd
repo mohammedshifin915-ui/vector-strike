@@ -103,7 +103,9 @@ func _refresh_ui() -> void:
 
 	if room_id_label != null:
 		if in_room:
-			room_id_label.text = "Room: %s  (%d / %d)" % [
+			var sname := str(NetworkManager.room_info.get("server_name", "VECTOR STRIKE ARENA"))
+			room_id_label.text = "%s  |  Room: %s  (%d / %d)" % [
+				sname,
 				str(NetworkManager.room_info.get("room_id", "-")),
 				NetworkManager.room_players.size(),
 				int(NetworkManager.room_info.get("max_players", 2)),
