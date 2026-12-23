@@ -18,6 +18,7 @@ func _ready() -> void:
 	_build_grass_multimesh(avoid_spawns)
 	_build_shrub_multimesh(avoid_spawns)
 	_build_rock_multimesh(avoid_spawns)
+	_build_distant_mountains()
 
 
 func _collect_spawn_positions() -> Array[Vector3]:
@@ -212,4 +213,47 @@ func _build_rock_multimesh(spawns: Array[Vector3]) -> void:
 	mmi.material_override = MAT_ROCK
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.visibility_range_end = 90.0
+	add_child(mmi)
+
+
+func _build_distant_mountains() -> void:
+	# Non-colliding outer desert mountain silhouettes for horizon depth
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41054
+	var transforms: Array[Transform3D] = []
+	var count := 36
+	for i in range(count):
+		var angle := (float(i) / float(count)) * TAU + rng.randf_range(-0.04, 0.04)
+		var dist := rng.randf_range(148.0, 195.0)
+		var pos := Vector3(cos(angle) * dist, -2.0, sin(angle) * dist)
+		var w := rng.randf_range(24.0, 42.0)
+		var h := rng.randf_range(16.0, 34.0)
+		var d := rng.randf_range(18.0, 30.0)
+		var b := Basis(Vector3.UP, angle + rng.randf_range(-0.4, 0.4)).scaled(Vector3(w, h, d))
+		transforms.append(Transform3D(b, pos))
+
+	var mtn_mesh := CylinderMesh.new()
+	mtn_mesh.top_radius = 0.25
+	mtn_mesh.bottom_radius = 1.0
+	mtn_mesh.height = 1.0
+	mtn_mesh.radial_segments = 6
+	mtn_mesh.rings = 1
+
+	var mtn_mat := StandardMaterial3D.new()
+	mtn_mat.albedo_color = Color(0.58, 0.46, 0.34, 1.0)
+	mtn_mat.roughness = 0.96
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mtn_mesh
+	mm.instance_count = transforms.size()
+	for idx in range(transforms.size()):
+		mm.set_instance_transform(idx, transforms[idx])
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "DistantMountains"
+	mmi.multimesh = mm
+	mmi.material_override = mtn_mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = 360.0
 	add_child(mmi)

@@ -55,16 +55,18 @@ func _save_height_pair(base_name: String, size: int, height_fn: Callable, color_
 
 
 func _gen_sand() -> void:
-	var n1 := _make_noise(101, 0.025, 4)
+	var n1 := _make_noise(101, 0.022, 4)
 	var n2 := _make_noise(102, 0.14, 3)
+	var n3 := _make_noise(103, 0.009, 2)
 	_save_height_pair("tex_desert_sand", 256,
 		func(x: int, y: int, s: int) -> float:
-			var ripple := sin((float(x) * 0.18 + n1.get_noise_2d(x, y) * 6.0)) * 0.35
-			var grain := n2.get_noise_2d(x % s, y % s) * 0.35
+			var ripple := sin((float(x) * 0.16 + n1.get_noise_2d(x, y) * 7.0)) * 0.34
+			var grain := n2.get_noise_2d(x % s, y % s) * 0.30
 			return clampf(0.5 + ripple + grain, 0.0, 1.0),
-		func(_x: int, _y: int, h: float, _s: int) -> Color:
-			return Color(0.66 + h * 0.18, 0.53 + h * 0.15, 0.35 + h * 0.11, 1.0),
-		1.8
+		func(x: int, y: int, h: float, _s: int) -> Color:
+			var macro := n3.get_noise_2d(x, y) * 0.08
+			return Color(0.56 + h * 0.16 + macro, 0.43 + h * 0.13 + macro * 0.8, 0.27 + h * 0.09 + macro * 0.5, 1.0),
+		2.2
 	)
 
 
@@ -177,11 +179,18 @@ func _gen_grass_tuft() -> void:
 
 
 func _gen_sky_clouds() -> void:
-	var n1 := _make_noise(901, 0.014, 5)
+	var n1 := _make_noise(901, 0.018, 5)
+	var n2 := _make_noise(902, 0.042, 3)
 	var img := Image.create(512, 256, false, Image.FORMAT_RGBA8)
+	var radius := 82.0
 	for y in range(256):
+		var elev := 1.0 - (float(y) / 128.0)
+		var band := smoothstep(0.03, 0.16, elev) * (1.0 - smoothstep(0.45, 0.85, elev))
 		for x in range(512):
-			var v := n1.get_noise_2d(x, y) * 0.5 + 0.5
-			var alpha := clampf((v - 0.50) * 2.4, 0.0, 0.75)
-			img.set_pixel(x, y, Color(1.0, 0.97, 0.92, alpha))
+			var theta := (float(x) / 512.0) * TAU
+			var nx := cos(theta) * radius
+			var nz := sin(theta) * radius
+			var v := (n1.get_noise_3d(nx, float(y) * 1.4, nz) * 0.65 + n2.get_noise_3d(nx, float(y) * 1.4, nz) * 0.35) * 0.5 + 0.5
+			var alpha := clampf((v - 0.44) * 3.2, 0.0, 0.92) * band
+			img.set_pixel(x, y, Color(1.0, 0.99, 0.97, alpha))
 	img.save_png("%s/tex_sky_clouds.png" % OUT_DIR)

@@ -20,14 +20,15 @@
 [ext_resource type="Script" path="res://scripts/maps/dustyard_art_dressing.gd" id="18_art"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_desert"]
-sky_top_color = Color(0.16, 0.38, 0.68, 1)
-sky_horizon_color = Color(0.86, 0.72, 0.54, 1)
+sky_top_color = Color(0.12, 0.42, 0.80, 1)
+sky_horizon_color = Color(0.62, 0.79, 0.93, 1)
+sky_curve = 0.07
 sky_cover = ExtResource("17_clouds")
-sky_cover_modulate = Color(1, 0.97, 0.92, 0.45)
+sky_cover_modulate = Color(1, 0.99, 0.97, 0.88)
 ground_bottom_color = Color(0.45, 0.34, 0.22, 1)
-ground_horizon_color = Color(0.78, 0.64, 0.46, 1)
-sun_angle_max = 18.0
-sun_curve = 0.18
+ground_horizon_color = Color(0.74, 0.65, 0.54, 1)
+sun_angle_max = 14.0
+sun_curve = 0.15
 
 [sub_resource type="Sky" id="Sky_desert"]
 sky_material = SubResource("ProceduralSkyMaterial_desert")
@@ -36,15 +37,21 @@ sky_material = SubResource("ProceduralSkyMaterial_desert")
 background_mode = 2
 sky = SubResource("Sky_desert")
 ambient_light_source = 3
-ambient_light_color = Color(0.95, 0.88, 0.78, 1)
-ambient_light_sky_contribution = 0.75
-ambient_light_energy = 0.68
+ambient_light_color = Color(0.88, 0.88, 0.92, 1)
+ambient_light_sky_contribution = 0.62
+ambient_light_energy = 0.38
 tonemap_mode = 2
-tonemap_exposure = 1.02
+tonemap_exposure = 0.92
+tonemap_white = 1.25
 glow_enabled = false
 fog_enabled = true
-fog_light_color = Color(0.84, 0.73, 0.58, 1)
-fog_density = 0.0028
+fog_mode = 1
+fog_light_color = Color(0.76, 0.78, 0.82, 1)
+fog_sun_scatter = 0.15
+fog_density = 0.25
+fog_sky_affect = 0.06
+fog_depth_begin = 60.0
+fog_depth_end = 260.0
 
 [sub_resource type="NavigationMesh" id="NavigationMesh_dustyard"]
 agent_radius = 0.45
@@ -62,13 +69,13 @@ size = Vector3(180, 1, 150)
 size = Vector3(183, 8, 1.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_bound_ns"]
-size = Vector3(183, 8, 1.5)
+size = Vector3(183, 3.2, 1.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_bound_ew"]
 size = Vector3(1.5, 8, 150)
 
 [sub_resource type="BoxMesh" id="BoxMesh_bound_ew"]
-size = Vector3(1.5, 8, 150)
+size = Vector3(1.5, 3.2, 150)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_wh_wall_long"]
 size = Vector3(50, 6.5, 1)
@@ -171,8 +178,8 @@ environment = SubResource("Environment_desert")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.819152, -0.40558, 0.40558, 0, 0.707107, 0.707107, -0.573576, -0.579228, 0.579228, 0, 38, 0)
-light_color = Color(1, 0.93, 0.82, 1)
-light_energy = 1.35
+light_color = Color(1, 0.94, 0.84, 1)
+light_energy = 1.15
 shadow_enabled = true
 shadow_bias = 0.04
 directional_shadow_mode = 1
