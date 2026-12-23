@@ -1,10 +1,10 @@
 # VECTOR STRIKE — Future Maps & DUSTYARD Evolution Plan
 
-## 1. DUSTYARD (`arena_01`) — Ongoing Phase 4.5–4.9 Detailing
+## 1. DUSTYARD (`arena_01`) — Ongoing Phase 4.5–4.10 Detailing
 - **Dimensions & Zones:** Preserved `180 x 150` dimensions, 5 zones (`Warehouse Zone`, `Container Yard`, `Central Yard`, `Generator Station`, `Loading Dock`), `12` balanced `SpawnPoint` markers, and `NavigationRegion3D`.
 - **Combat Flow & Cover:**
   - `CentralYard`: `FlankCrateWest`, `FlankCrateEast`, `CentralGantryBeam`, and `CentralCrossBarrier` (Phase 4.8) break long central sightlines for Assault Rifle vs. Shotgun balance.
-  - **North/South Lanes:** `NorthLaneBarrier` / `SouthLaneBarrier` (West) paired symmetrically with `NorthLaneCoverCrate` / `SouthLaneCoverCrate` (East).
+  - **North/South Lanes:** `NorthLaneBarrier` / `SouthLaneBarrier` (West) paired symmetrically with `NorthLaneCoverCrate` / `SouthLaneCoverCrate` (East), plus Phase 4.10 spawn-exit crates (`NorthSpawnCover`, `SouthSpawnCover`).
   - **West/East Flanks (Phase 4.9):** `WestFlankBarrier` (`-56, 0, 0`) and `EastFlankBarrier` (`56, 0, 0`) provide spawn-exit cover and prevent spawn-to-spawn sniping along the outer perimeter.
 - **Android Optimization:** Zero extra real-time lights; shared modular materials (`mat_concrete.tres`, `mat_weathered_steel.tres`) and `visibility_range_end` LOD culling.
 

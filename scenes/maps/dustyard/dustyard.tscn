@@ -479,6 +479,12 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -56, 0, 0)
 [node name="EastFlankBarrier" parent="NavigationRegion3D/CentralYard" instance=ExtResource("15_bar")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 56, 0, 0)
 
+[node name="NorthSpawnCover" parent="NavigationRegion3D/CentralYard" instance=ExtResource("13_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 0, -58)
+
+[node name="SouthSpawnCover" parent="NavigationRegion3D/CentralYard" instance=ExtResource("13_crate")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, 58)
+
 [node name="GeneratorStation" type="Node3D" parent="NavigationRegion3D"]
 
 [node name="Generator_01" parent="NavigationRegion3D/GeneratorStation" instance=ExtResource("14_gen")]

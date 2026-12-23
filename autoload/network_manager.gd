@@ -60,6 +60,9 @@ func _get_lobby_status_string() -> String:
 func _sync_lobby_to_supabase(is_heartbeat: bool = false) -> void:
 	if not GameStateManager.is_dedicated_server or _server_reporter == null:
 		return
+	var host_ip := str(room_info.get("host_ip", ""))
+	if not NetworkProtocol.is_valid_public_endpoint(host_ip):
+		return
 	var rid := str(room_info.get("room_id", ""))
 	if rid.is_empty():
 		return
@@ -150,7 +153,10 @@ func host_room(
 	_set_state(ConnectionState.HOSTING, "Hosting %s (%s) on UDP %d (max %d)" % [clean_sname, resolved_id, port, clamped_cap])
 	_log_server("server_started", {"server_name": clean_sname, "room_id": resolved_id, "port": port, "max_players": clamped_cap})
 	if GameStateManager.is_dedicated_server and _server_reporter != null:
-		_server_reporter.call("register_lobby", resolved_id, clean_sname, resolved_host_ip, port, clamped_cap, 0, "waiting")
+		if NetworkProtocol.is_valid_public_endpoint(resolved_host_ip):
+			_server_reporter.call("register_lobby", resolved_id, clean_sname, resolved_host_ip, port, clamped_cap, 0, "waiting")
+		else:
+			_log_server("public_registration_skipped", {"host_ip": resolved_host_ip, "reason": "not a public endpoint"})
 	room_updated.emit(room_info, room_players)
 	return OK
 

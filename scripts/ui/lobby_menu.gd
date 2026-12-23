@@ -294,6 +294,12 @@ func _on_back_pressed() -> void:
 
 
 func _on_connection_state_changed(new_state: NetworkManager.ConnectionState, detail: String) -> void:
+	if new_state == NetworkManager.ConnectionState.ERROR:
+		if find_join_button != null:
+			find_join_button.disabled = false
+		if refresh_rooms_button != null:
+			refresh_rooms_button.disabled = false
+			refresh_rooms_button.text = "RETRY"
 	if status_label != null:
 		var msg := detail if NetworkManager.last_error.is_empty() else NetworkManager.last_error
 		status_label.text = "Status: %s" % msg

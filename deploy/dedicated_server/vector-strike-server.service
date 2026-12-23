@@ -1,0 +1,17 @@
+[Unit]
+Description=VECTOR STRIKE Headless Dedicated Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/vector-strike/deploy/dedicated_server
+EnvironmentFile=/opt/vector-strike/deploy/dedicated_server/server.env
+ExecStart=/opt/vector-strike/deploy/dedicated_server/start_server.sh
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
