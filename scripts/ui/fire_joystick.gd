@@ -9,7 +9,8 @@ signal fire_stopped
 signal aim_direction_changed(direction: Vector2)
 
 @export var deadzone: float = 0.14
-@export var aim_turn_speed: float = 420.0
+@export var aim_turn_speed_x: float = 220.0
+@export var aim_turn_speed_y: float = 115.0
 @export var smoothing_speed: float = 18.0
 @export var fire_icon: Texture2D = preload("res://assets/textures/ui/hud_icons/icon_fire.png")
 var icon: Texture2D:
@@ -73,7 +74,8 @@ func _process(delta: float) -> void:
 	if _target_aim_vector == Vector2.ZERO and _aim_vector.length_squared() < 0.0001:
 		_aim_vector = Vector2.ZERO
 	if _aim_vector.length_squared() > 0.0001:
-		InputManager.add_touch_look_delta(_aim_vector * aim_turn_speed * delta)
+		var delta_look := Vector2(_aim_vector.x * aim_turn_speed_x, _aim_vector.y * aim_turn_speed_y) * delta
+		InputManager.add_touch_look_delta(delta_look)
 
 
 func _gui_input(event: InputEvent) -> void:

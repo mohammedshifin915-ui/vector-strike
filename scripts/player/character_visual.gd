@@ -27,6 +27,8 @@ var _is_dead: bool = false
 var _posture: int = 0
 var _crouch_weight: float = 0.0
 var _prone_weight: float = 0.0
+var _aim_pitch: float = 0.0
+var _target_aim_pitch: float = 0.0
 
 var _bone_indices: Dictionary = {}
 
@@ -38,6 +40,10 @@ func _ready() -> void:
 
 func set_posture(posture: int) -> void:
 	_posture = clampi(posture, 0, 2)
+
+
+func set_aim_pitch(pitch: float) -> void:
+	_target_aim_pitch = clampf(pitch, -0.75, 0.75)
 
 
 func _process(delta: float) -> void:
@@ -52,9 +58,11 @@ func _process(delta: float) -> void:
 		_model_root.position.y = lerpf(0.0, 0.14, _prone_weight)
 		_model_root.rotation.x = lerpf(0.0, 1.54, _prone_weight)
 
+	_aim_pitch = lerpf(_aim_pitch, _target_aim_pitch, clampf(16.0 * delta, 0.0, 1.0))
+
 	if weapon_socket != null and _hand_anchor != null and not _is_dead and is_inside_tree():
 		weapon_socket.global_position = _hand_anchor.global_position
-		weapon_socket.rotation = Vector3.ZERO
+		weapon_socket.rotation = Vector3(_aim_pitch, 0.0, 0.0)
 
 
 func _setup_character(scene: PackedScene) -> void:

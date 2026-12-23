@@ -34,9 +34,11 @@ static func resolve_shot(
 	for i in range(maxi(1, pellet_count)):
 		var dir := base_dir
 		if spread_rad > 0.0001:
+			var up_ref := Vector3.UP if absf(base_dir.y) < 0.95 else Vector3.RIGHT
+			var basis := Basis.looking_at(base_dir, up_ref)
 			var yaw_jit := randf_range(-spread_rad, spread_rad)
 			var pitch_jit := randf_range(-spread_rad, spread_rad)
-			dir = (base_dir + Vector3(yaw_jit, pitch_jit, 0.0)).normalized()
+			dir = (base_dir + basis.x * yaw_jit + basis.y * pitch_jit).normalized()
 
 		var query := PhysicsRayQueryParameters3D.create(
 			ray_origin,

@@ -117,6 +117,7 @@ func _physics_process(delta: float) -> void:
 	var stand_pressed := InputManager.consume_stand_pressed()
 	var yaw := camera_rig.get_yaw() if camera_rig != null else rotation.y
 	var is_aiming := InputManager.is_aim_held()
+	var is_firing := InputManager.is_fire_held()
 
 	if stand_pressed:
 		request_posture(Posture.STANDING)
@@ -138,7 +139,13 @@ func _physics_process(delta: float) -> void:
 		jump_pressed = false
 		request_posture(Posture.STANDING)
 
-	_process_movement(delta, move_input, jump_pressed, yaw, is_aiming)
+	_process_movement(delta, move_input, jump_pressed, yaw, is_aiming or is_firing)
+
+	if visual_root != null:
+		if (is_aiming or is_firing) and camera_rig != null:
+			visual_root.set_aim_pitch(camera_rig._pitch)
+		else:
+			visual_root.set_aim_pitch(0.0)
 
 	if InputManager.consume_weapon_switch_pressed() and weapon_controller != null:
 		weapon_controller.cycle_weapon()
@@ -230,32 +237,47 @@ func set_ai_input(move_input: Vector2, jump_pressed: bool, target_yaw: float) ->
 	_external_look_yaw = target_yaw
 
 
+func compute_aim_shot_ray() -> Dictionary:
+	var muzzle := weapon_controller.get_muzzle_world_position() if weapon_controller != null else Vector3.ZERO
+	var ray_origin := muzzle if muzzle != Vector3.ZERO else global_position + Vector3(0.0, 1.4, 0.0)
+	var ray_dir := -visual_root.global_transform.basis.z if visual_root != null else Vector3.FORWARD
+	var aim_point := ray_origin + ray_dir * 140.0
+	if camera_rig != null and camera_rig.camera != null:
+		var cam := camera_rig.camera
+		var cam_origin := cam.global_position
+		var cam_dir := -cam.global_transform.basis.z.normalized()
+		# Start camera ray at or ahead of the muzzle plane so obstacles behind the player never invert aim.
+		var ahead_offset := maxf(0.0, (ray_origin - cam_origin).dot(cam_dir))
+		var ray_start := cam_origin + cam_dir * ahead_offset
+		aim_point = cam_origin + cam_dir * 140.0
+		var world := get_world_3d()
+		var space := world.direct_space_state if world != null else null
+		if space != null:
+			var query := PhysicsRayQueryParameters3D.create(ray_start, aim_point, CombatResolver.WORLD_AND_ACTORS_MASK)
+			query.exclude = [get_rid()]
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty():
+				aim_point = hit["position"]
+		var to_aim := aim_point - ray_origin
+		if (aim_point - ray_start).length() > 0.6 and to_aim.length_squared() > 0.01:
+			ray_dir = to_aim.normalized()
+		else:
+			ray_dir = cam_dir
+	return {"origin": ray_origin, "direction": ray_dir, "aim_point": aim_point}
+
+
 func fire_from_camera() -> bool:
 	if weapon_controller == null or (health_component != null and health_component.is_dead):
 		return false
 	var ray_origin := global_position + Vector3(0.0, 1.45, 0.0)
 	var ray_dir := -visual_root.global_transform.basis.z if visual_root != null else Vector3.FORWARD
 	if camera_rig != null and camera_rig.camera != null and is_local_controlled():
-		var cam := camera_rig.camera
-		var cam_origin := cam.global_position
-		var cam_dir := -cam.global_transform.basis.z
-		var aim_point := cam_origin + cam_dir * 100.0
-		var space := get_world_3d().direct_space_state
-		if space != null:
-			var query := PhysicsRayQueryParameters3D.create(cam_origin, aim_point, CombatResolver.WORLD_AND_ACTORS_MASK)
-			query.exclude = [get_rid()]
-			var hit := space.intersect_ray(query)
-			if not hit.is_empty():
-				aim_point = hit["position"]
-		var muzzle := weapon_controller.get_muzzle_world_position()
-		ray_origin = muzzle if muzzle != Vector3.ZERO else global_position + Vector3(0.0, 1.4, 0.0)
-		var to_aim := aim_point - ray_origin
-		if to_aim.length_squared() > 0.01:
-			ray_dir = to_aim.normalized()
-			if visual_root != null:
-				visual_root.rotation.y = atan2(-ray_dir.x, -ray_dir.z)
-		else:
-			ray_dir = cam_dir
+		var shot_ray := compute_aim_shot_ray()
+		ray_origin = shot_ray["origin"]
+		ray_dir = shot_ray["direction"]
+		if visual_root != null:
+			visual_root.rotation.y = atan2(-ray_dir.x, -ray_dir.z)
+			visual_root.set_aim_pitch(asin(clampf(ray_dir.y, -0.75, 0.75)))
 
 	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		if _client_fire_cooldown > 0.0 or weapon_controller.is_reloading() or weapon_controller.get_current_mag() <= 0:
@@ -466,7 +488,9 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 	move_and_slide()
 
 	if visual_root != null:
-		if wish_dir.length_squared() > 0.01:
+		if is_aiming:
+			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, reference_yaw, clampf(rotation_speed * 1.5 * delta, 0.0, 1.0))
+		elif wish_dir.length_squared() > 0.01:
 			var target_angle := atan2(-wish_dir.x, -wish_dir.z)
 			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, rotation_speed * delta)
 		var horiz_speed := Vector2(velocity.x, velocity.z).length()
