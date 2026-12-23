@@ -21,6 +21,7 @@ const FireJoystickScript := preload("res://scripts/ui/fire_joystick.gd")
 @onready var look_area: Control = $Root/TouchLookArea
 @onready var right_controls: Control = $Root/RightControls
 @onready var crosshair: Control = $Root/Crosshair
+@onready var reticle: Label = $Root/Crosshair/Reticle
 
 @onready var jump_button: Button = $Root/RightControls/JumpButton
 @onready var fire_button: Control = $Root/RightControls/FireButton
@@ -239,7 +240,9 @@ func _bind_player(player: PlayerController) -> void:
 		return
 	_bound_player = player
 	player.posture_changed.connect(_on_posture_changed)
+	player.crosshair_target_changed.connect(_on_crosshair_target_changed)
 	_on_posture_changed(player.current_posture)
+	_on_crosshair_target_changed(player.is_crosshair_on_enemy(), null)
 
 	if player.health_component != null:
 		player.health_component.health_changed.connect(_on_health_changed)
@@ -255,6 +258,11 @@ func _bind_player(player: PlayerController) -> void:
 		var w := player.weapon_controller.get_current_weapon()
 		if w != null:
 			_on_weapon_switched(w, player.weapon_controller.get_current_mag(), player.weapon_controller.get_current_reserve())
+
+
+func _on_crosshair_target_changed(is_enemy: bool, _target_node: Node3D) -> void:
+	if reticle != null:
+		reticle.modulate = Color(1.0, 0.2, 0.2, 1.0) if is_enemy else Color(1.0, 1.0, 1.0, 0.92)
 
 
 func _on_posture_changed(new_posture: int) -> void:

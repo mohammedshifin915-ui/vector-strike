@@ -78,6 +78,23 @@ func _process(delta: float) -> void:
 	if spring_arm != null:
 		spring_arm.rotation.x = _pitch
 
+
+func apply_aim_assist(target_yaw: float, target_pitch: float, strength: float, delta: float) -> void:
+	if not _is_active or GameStateManager.is_dedicated_server:
+		return
+	var s := clampf(strength, 0.0, 1.0)
+	if s <= 0.001:
+		return
+	var max_step := deg_to_rad(95.0) * s * delta
+	var yaw_diff := wrapf(target_yaw - _yaw, -PI, PI)
+	_yaw += clampf(yaw_diff, -max_step, max_step)
+	var clamped_pitch := clampf(target_pitch, deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
+	var pitch_diff := clamped_pitch - _pitch
+	_pitch = clampf(_pitch + clampf(pitch_diff, -max_step, max_step), deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
+	rotation.y = _yaw
+	if spring_arm != null:
+		spring_arm.rotation.x = _pitch
+
 	if camera != null:
 		var target_fov := aim_fov if InputManager.is_aim_held() else base_fov
 		camera.fov = lerpf(camera.fov, target_fov, clampf(fov_lerp_speed * delta, 0.0, 1.0))

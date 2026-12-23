@@ -6,6 +6,7 @@ signal jumped
 signal landed
 signal state_updated(state: Dictionary)
 signal posture_changed(new_posture: int)
+signal crosshair_target_changed(is_enemy: bool, target_node: Node3D)
 
 enum Posture {
 	STANDING = 0,
@@ -56,6 +57,9 @@ var _net_posture: int = Posture.STANDING
 var current_posture: int = Posture.STANDING
 var _client_fire_cooldown: float = 0.0
 var _server_next_fire_msec: int = 0
+var _crosshair_enemy: Node3D = null
+var _assist_target: Node3D = null
+var _last_crosshair_on_enemy: bool = false
 
 
 func _ready() -> void:
@@ -158,6 +162,8 @@ func _physics_process(delta: float) -> void:
 	if InputManager.is_fire_held():
 		fire_from_camera()
 
+	_update_crosshair_targeting(delta, is_aiming or is_firing)
+
 	if multiplayer.has_multiplayer_peer():
 		_net_sync_timer += delta
 		if _net_sync_timer >= (1.0 / float(NetworkProtocol.SNAPSHOT_RATE_HZ)):
@@ -237,19 +243,121 @@ func set_ai_input(move_input: Vector2, jump_pressed: bool, target_yaw: float) ->
 	_external_look_yaw = target_yaw
 
 
-func compute_aim_shot_ray() -> Dictionary:
+func is_crosshair_on_enemy() -> bool:
+	return _crosshair_enemy != null and is_instance_valid(_crosshair_enemy)
+
+
+func get_crosshair_target() -> Node3D:
+	return _crosshair_enemy if is_crosshair_on_enemy() else null
+
+
+func _is_valid_enemy_actor(node: Variant) -> bool:
+	if not (node is Node3D) or node == self:
+		return false
+	var hp := (node as Node).get_node_or_null("HealthComponent") as HealthComponent
+	return hp != null and not hp.is_dead
+
+
+func _get_actor_aim_point(actor: Node3D) -> Vector3:
+	if actor is PlayerController:
+		var p := actor as PlayerController
+		var h := float(POSTURE_HEIGHT.get(p.current_posture, 1.8))
+		return p.global_position + Vector3(0.0, h * 0.68, 0.0)
+	return actor.global_position + Vector3(0.0, 1.2, 0.0)
+
+
+func _has_line_of_sight(from_pos: Vector3, to_pos: Vector3, target: Node3D) -> bool:
+	var world := get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(from_pos, to_pos, CombatResolver.WORLD_AND_ACTORS_MASK)
+	query.exclude = [get_rid()]
+	var hit := world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	return hit.get("collider", null) == target
+
+
+func _update_crosshair_targeting(delta: float, is_aim_or_fire: bool) -> void:
+	if camera_rig == null or camera_rig.camera == null or not is_local_controlled():
+		return
+	var max_range := float(ConfigManager.get_value("controls", "aim_target_range", 90.0))
+	var shot_ray := compute_aim_shot_ray(max_range)
+	var hit_col: Variant = shot_ray.get("collider", null)
+	var detected: Node3D = (hit_col as Node3D) if _is_valid_enemy_actor(hit_col) else null
+	_crosshair_enemy = detected
+
+	var now_on_enemy := detected != null
+	if now_on_enemy != _last_crosshair_on_enemy:
+		_last_crosshair_on_enemy = now_on_enemy
+		crosshair_target_changed.emit(now_on_enemy, detected)
+
+	var strength := float(ConfigManager.get_value("controls", "aim_assist_strength", 0.55))
+	if strength <= 0.001 or not (is_aim_or_fire or now_on_enemy):
+		if not is_aim_or_fire and not now_on_enemy:
+			_assist_target = null
+		return
+
+	var cam := camera_rig.camera
+	var cam_origin := cam.global_position
+	var cam_dir := -cam.global_transform.basis.z.normalized()
+	var angle_limit_rad := deg_to_rad(clampf(float(ConfigManager.get_value("controls", "aim_assist_angle_deg", 6.0)), 1.0, 25.0))
+	var sticky := bool(ConfigManager.get_value("controls", "aim_target_sticky", true))
+	var ray_start: Vector3 = shot_ray.get("ray_start", cam_origin)
+
+	if detected != null:
+		_assist_target = detected
+	else:
+		# Keep sticky target if still valid, visible, and within hysteresis cone.
+		var keep_sticky := false
+		if sticky and _assist_target != null and is_instance_valid(_assist_target) and _is_valid_enemy_actor(_assist_target):
+			var sp := _get_actor_aim_point(_assist_target)
+			var to_sp := sp - cam_origin
+			var dist_sp := to_sp.length()
+			if dist_sp <= max_range and dist_sp > 0.5:
+				var ang := cam_dir.angle_to(to_sp / dist_sp)
+				if ang <= angle_limit_rad * 1.35 and _has_line_of_sight(ray_start, sp, _assist_target):
+					keep_sticky = true
+		if not keep_sticky:
+			_assist_target = null
+			var best_ang := angle_limit_rad
+			for cand in PlayerManager.get_all_players():
+				if not _is_valid_enemy_actor(cand):
+					continue
+				var cnode := cand as Node3D
+				var cp := _get_actor_aim_point(cnode)
+				var to_cp := cp - cam_origin
+				var dist_cp := to_cp.length()
+				if dist_cp > max_range or dist_cp < 0.5:
+					continue
+				var ang := cam_dir.angle_to(to_cp / dist_cp)
+				if ang <= best_ang and _has_line_of_sight(ray_start, cp, cnode):
+					best_ang = ang
+					_assist_target = cnode
+
+	if _assist_target != null and is_instance_valid(_assist_target):
+		var target_pt := _get_actor_aim_point(_assist_target)
+		var to_target := (target_pt - cam_origin).normalized()
+		var desired_yaw := atan2(-to_target.x, -to_target.z)
+		var desired_pitch := asin(clampf(to_target.y, -0.85, 0.85))
+		camera_rig.apply_aim_assist(desired_yaw, desired_pitch, strength, delta)
+
+
+func compute_aim_shot_ray(max_range: float = 140.0) -> Dictionary:
 	var muzzle := weapon_controller.get_muzzle_world_position() if weapon_controller != null else Vector3.ZERO
 	var ray_origin := muzzle if muzzle != Vector3.ZERO else global_position + Vector3(0.0, 1.4, 0.0)
 	var ray_dir := -visual_root.global_transform.basis.z if visual_root != null else Vector3.FORWARD
-	var aim_point := ray_origin + ray_dir * 140.0
+	var aim_point := ray_origin + ray_dir * max_range
+	var ray_start := ray_origin
+	var collider: Variant = null
 	if camera_rig != null and camera_rig.camera != null:
 		var cam := camera_rig.camera
 		var cam_origin := cam.global_position
 		var cam_dir := -cam.global_transform.basis.z.normalized()
 		# Start camera ray at or ahead of the muzzle plane so obstacles behind the player never invert aim.
 		var ahead_offset := maxf(0.0, (ray_origin - cam_origin).dot(cam_dir))
-		var ray_start := cam_origin + cam_dir * ahead_offset
-		aim_point = cam_origin + cam_dir * 140.0
+		ray_start = cam_origin + cam_dir * ahead_offset
+		aim_point = ray_start + cam_dir * max_range
 		var world := get_world_3d()
 		var space := world.direct_space_state if world != null else null
 		if space != null:
@@ -258,12 +366,13 @@ func compute_aim_shot_ray() -> Dictionary:
 			var hit := space.intersect_ray(query)
 			if not hit.is_empty():
 				aim_point = hit["position"]
+				collider = hit.get("collider", null)
 		var to_aim := aim_point - ray_origin
 		if (aim_point - ray_start).length() > 0.6 and to_aim.length_squared() > 0.01:
 			ray_dir = to_aim.normalized()
 		else:
 			ray_dir = cam_dir
-	return {"origin": ray_origin, "direction": ray_dir, "aim_point": aim_point}
+	return {"origin": ray_origin, "direction": ray_dir, "aim_point": aim_point, "ray_start": ray_start, "collider": collider}
 
 
 func fire_from_camera() -> bool:
@@ -337,6 +446,13 @@ func server_request_fire(ray_origin: Vector3, ray_dir: Vector3, slot: int) -> vo
 		return
 	if ray_origin.distance_to(global_position + Vector3(0.0, 1.4, 0.0)) > 3.5:
 		return
+	var world := get_world_3d()
+	if world != null and world.direct_space_state != null:
+		var chest := global_position + Vector3(0.0, 1.2, 0.0)
+		var los := PhysicsRayQueryParameters3D.create(chest, ray_origin, 1)
+		los.exclude = [get_rid()]
+		if not world.direct_space_state.intersect_ray(los).is_empty():
+			return
 	if weapon_controller == null:
 		return
 	if slot < 0 or slot >= weapon_controller.weapon_loadout.size():

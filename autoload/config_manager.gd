@@ -13,6 +13,10 @@ const DEFAULTS := {
 		"touch_camera_sensitivity": 0.35,
 		"touch_joystick_deadzone": 0.12,
 		"invert_y": false,
+		"aim_assist_strength": 0.55,
+		"aim_assist_angle_deg": 6.0,
+		"aim_target_range": 90.0,
+		"aim_target_sticky": true,
 	},
 	"graphics": {
 		"preset": "medium",
