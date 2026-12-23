@@ -48,9 +48,9 @@ func _process(delta: float) -> void:
 	_prone_weight = lerpf(_prone_weight, target_prone, t)
 
 	if _model_root != null and not _is_dead:
-		# Prone: model_root has rotation.y = PI (GLB faces +Z), so +1.46 rad around local X tilts face-DOWN.
-		_model_root.position.y = lerpf(0.0, 0.22, _prone_weight)
-		_model_root.rotation.x = lerpf(0.0, 1.46, _prone_weight)
+		# Prone: model_root has rotation.y = PI (GLB faces +Z), so +1.54 rad around local X lays flat face-DOWN.
+		_model_root.position.y = lerpf(0.0, 0.14, _prone_weight)
+		_model_root.rotation.x = lerpf(0.0, 1.54, _prone_weight)
 
 	if weapon_socket != null and _hand_anchor != null and not _is_dead and is_inside_tree():
 		weapon_socket.global_position = _hand_anchor.global_position
@@ -86,7 +86,7 @@ func _cache_bone_indices() -> void:
 	_bone_indices.clear()
 	if _skeleton == null:
 		return
-	for bname: String in ["Hips", "Spine", "Chest", "Head", "LeftUpperArm", "RightUpperArm",
+	for bname: String in ["Hips", "Spine", "Chest", "UpperChest", "Head", "LeftUpperArm", "RightUpperArm",
 			"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]:
 		var idx := _skeleton.find_bone(bname)
 		if idx != -1:
@@ -200,33 +200,40 @@ func _apply_upper_body_filter(node: AnimationNode) -> void:
 func _apply_posture_to_skeleton() -> void:
 	if _skeleton == null or _is_dead:
 		return
+	# Spine has no track in humanoid_combat_anims.res; reset every frame so posture offsets never accumulate.
+	if _bone_indices.has("Spine"):
+		_skeleton.set_bone_pose_rotation(_bone_indices["Spine"], Quaternion.IDENTITY)
+
 	if _crouch_weight > 0.01:
 		var cw := _crouch_weight
 		if _bone_indices.has("Hips"):
 			var hi: int = _bone_indices["Hips"]
 			var hpos := _skeleton.get_bone_pose_position(hi)
-			hpos.y -= 0.36 * cw
+			hpos.y -= 0.33 * cw
 			_skeleton.set_bone_pose_position(hi, hpos)
-		_rotate_bone_x("Spine", -0.22 * cw)
-		_rotate_bone_x("LeftUpperLeg", -0.85 * cw)
-		_rotate_bone_x("RightUpperLeg", -0.85 * cw)
-		_rotate_bone_x("LeftLowerLeg", 1.45 * cw)
-		_rotate_bone_x("RightLowerLeg", 1.45 * cw)
-		_rotate_bone_x("LeftFoot", -0.60 * cw)
-		_rotate_bone_x("RightFoot", -0.60 * cw)
+		_rotate_bone_skel_axis("Spine", Vector3.RIGHT, 0.20 * cw)
+		_rotate_bone_skel_axis("LeftUpperLeg", Vector3.RIGHT, -0.90 * cw)
+		_rotate_bone_skel_axis("RightUpperLeg", Vector3.RIGHT, -0.90 * cw)
+		_rotate_bone_skel_axis("LeftLowerLeg", Vector3.RIGHT, 1.55 * cw)
+		_rotate_bone_skel_axis("RightLowerLeg", Vector3.RIGHT, 1.55 * cw)
+		_rotate_bone_skel_axis("LeftFoot", Vector3.RIGHT, -0.65 * cw)
+		_rotate_bone_skel_axis("RightFoot", Vector3.RIGHT, -0.65 * cw)
 	if _prone_weight > 0.01:
 		var pw := _prone_weight
-		_rotate_bone_x("Head", -0.70 * pw)
-		_rotate_bone_x("LeftUpperArm", -0.50 * pw)
-		_rotate_bone_x("RightUpperArm", -0.50 * pw)
+		_rotate_bone_skel_axis("UpperChest", Vector3.RIGHT, -0.35 * pw)
+		_rotate_bone_skel_axis("Head", Vector3.RIGHT, -0.65 * pw)
+		_rotate_bone_skel_axis("LeftUpperArm", Vector3.RIGHT, -0.80 * pw)
+		_rotate_bone_skel_axis("RightUpperArm", Vector3.RIGHT, -0.80 * pw)
 
 
-func _rotate_bone_x(bname: String, angle: float) -> void:
+func _rotate_bone_skel_axis(bname: String, skel_axis: Vector3, angle: float) -> void:
 	if not _bone_indices.has(bname):
 		return
 	var idx: int = _bone_indices[bname]
+	var gp := _skeleton.get_bone_global_pose(idx)
+	var local_axis := (gp.basis.inverse() * skel_axis).normalized()
 	var q := _skeleton.get_bone_pose_rotation(idx)
-	_skeleton.set_bone_pose_rotation(idx, q * Quaternion(Vector3.RIGHT, angle))
+	_skeleton.set_bone_pose_rotation(idx, q * Quaternion(local_axis, angle))
 
 
 func update_locomotion(delta: float, horiz_speed: float, max_speed: float, on_floor: bool, vertical_vel: float, is_aiming: bool) -> void:
@@ -281,6 +288,8 @@ func reset_alive() -> void:
 	_crouch_weight = 0.0
 	_prone_weight = 0.0
 	visible = true
+	if _skeleton != null and _bone_indices.has("Spine"):
+		_skeleton.set_bone_pose_rotation(_bone_indices["Spine"], Quaternion.IDENTITY)
 	if _model_root != null:
 		_model_root.visible = true
 		_model_root.position = Vector3.ZERO

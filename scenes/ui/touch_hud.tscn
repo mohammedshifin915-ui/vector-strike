@@ -1,9 +1,10 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/touch_hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/ui/virtual_joystick.gd" id="2_joy"]
 [ext_resource type="Script" path="res://scripts/ui/touch_look_area.gd" id="3_look"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_fire.png" id="4_fire"]
+[ext_resource type="Script" path="res://scripts/ui/fire_joystick.gd" id="14_firejoy"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_jump.png" id="5_jump"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_aim.png" id="6_aim"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_reload.png" id="7_reload"]
@@ -103,16 +104,14 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="FireButton" type="Button" parent="Root/RightControls"]
+[node name="FireButton" type="Control" parent="Root/RightControls"]
 layout_mode = 0
 offset_left = 1040.0
 offset_top = 440.0
 offset_right = 1156.0
 offset_bottom = 556.0
-focus_mode = 0
-icon = ExtResource("4_fire")
-icon_alignment = 1
-expand_icon = true
+script = ExtResource("14_firejoy")
+fire_icon = ExtResource("4_fire")
 
 [node name="JumpButton" type="Button" parent="Root/RightControls"]
 layout_mode = 0

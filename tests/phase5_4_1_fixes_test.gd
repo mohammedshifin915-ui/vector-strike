@@ -57,8 +57,10 @@ func _run_tests() -> void:
 
 	var drag := InputEventScreenDrag.new()
 	drag.index = 2
-	drag.position = Vector2(75, 45)
+	drag.position = Vector2(105, 62)
 	hud._on_fire_button_gui_input(drag)
+	hud.fire_button._process(0.05)
+	hud.fire_button._process(0.05)
 	var look_d := InputManager.consume_look_delta()
 	_assert(absf(look_d.x) > 0.1, "Dragging Fire button must adjust camera look delta")
 	_assert(InputManager.is_fire_held(), "Fire must remain held while dragging")
