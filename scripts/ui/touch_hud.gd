@@ -207,6 +207,10 @@ func _on_resume_pressed() -> void:
 func _on_restart_pressed() -> void:
 	InputManager.reset_inputs()
 	GameStateManager.set_paused(false)
+	if NetworkManager.is_online_match():
+		if multiplayer.is_server():
+			NetworkManager.host_restart_match()
+		return
 	GameStateManager.transition_to(GameStateManager.State.PLAYING_OFFLINE)
 	SceneManager.reload_current_scene()
 
@@ -214,5 +218,7 @@ func _on_restart_pressed() -> void:
 func _on_main_menu_pressed() -> void:
 	InputManager.reset_inputs()
 	GameStateManager.set_paused(false)
+	if NetworkManager.is_online_match():
+		await NetworkManager.leave_match()
 	GameStateManager.transition_to(GameStateManager.State.MAIN_MENU)
 	SceneManager.change_scene(MAIN_MENU_SCENE)

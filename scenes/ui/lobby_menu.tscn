@@ -65,7 +65,7 @@ text = "COPY ID"
 [node name="GuideLabel" type="Label" parent="RootPanel/VBox"]
 modulate = Color(0.75, 0.82, 0.9, 1)
 layout_mode = 2
-text = "LAN: Host taps CREATE ROOM, then shares LAN IP + Port 7777 + Room ID."
+text = "To join on LAN, enter the Host phone's LAN IP (shown on Host's screen), Port 7777, and Room ID."
 autowrap_mode = 2
 
 [node name="NameRow" type="HBoxContainer" parent="RootPanel/VBox"]
@@ -101,8 +101,7 @@ theme_override_constants/separation = 8
 [node name="HostInput" type="LineEdit" parent="RootPanel/VBox/JoinRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "127.0.0.1"
-placeholder_text = "Server IP"
+placeholder_text = "Enter Host LAN IP"
 
 [node name="PortInput" type="LineEdit" parent="RootPanel/VBox/JoinRow"]
 custom_minimum_size = Vector2(85, 0)

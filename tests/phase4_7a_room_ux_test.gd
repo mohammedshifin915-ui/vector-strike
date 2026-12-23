@@ -49,6 +49,14 @@ func _run_tests() -> void:
 	_assert(lobby.player_name_input != null, "player_name_input must exist")
 	_assert(lobby.copy_room_id_button != null, "copy_room_id_button must exist")
 	_assert(lobby.capacity_option.item_count == 3, "CapacityOption should have 2, 4, 8 options")
+	_assert(lobby.host_ip_input.text.is_empty(), "HostInput must default to empty, not 127.0.0.1")
+	_assert(lobby.host_ip_input.placeholder_text == "Enter Host LAN IP", "HostInput placeholder must be 'Enter Host LAN IP'")
+	_assert(lobby.guide_label.text.contains("Host phone's LAN IP"), "GuideLabel must explain entering Host phone's LAN IP")
+
+	NetworkManager.disconnect_from_match()
+	lobby._on_join_pressed()
+	_assert(lobby.status_label.text.contains("Host phone's LAN IP"), "Empty HostInput must show clear LAN IP error")
+	_assert(NetworkManager.state == NetworkManager.ConnectionState.DISCONNECTED, "Empty HostInput must not start connection")
 
 	lobby.player_name_input.text = "AlphaTester"
 	lobby._on_player_name_changed("AlphaTester")

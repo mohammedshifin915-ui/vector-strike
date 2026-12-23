@@ -52,6 +52,8 @@ func _ready() -> void:
 	if NetworkManager.has_signal("room_start_blocked"):
 		NetworkManager.room_start_blocked.connect(_on_room_start_blocked)
 	_refresh_ui()
+	if not NetworkManager.last_error.is_empty():
+		_show_validation_error(NetworkManager.last_error)
 
 
 func _exit_tree() -> void:
@@ -118,7 +120,13 @@ func _on_join_pressed() -> void:
 	_sync_local_name_before_connect()
 	var host := host_ip_input.text.strip_edges() if host_ip_input != null else ""
 	if host.is_empty():
-		_show_validation_error("Enter the host's LAN IP or server address.")
+		_show_validation_error("Enter the Host phone's LAN IP before joining.")
+		return
+	if host.contains(" "):
+		_show_validation_error("Server IP cannot contain spaces.")
+		return
+	if OS.has_feature("android") and (host == "127.0.0.1" or host.to_lower() == "localhost"):
+		_show_validation_error("Cannot use 127.0.0.1 on Android — enter the Host phone's LAN IP.")
 		return
 	var port := _parse_port_input()
 	if port < 1 or port > 65535:
@@ -153,7 +161,7 @@ func _on_start_pressed() -> void:
 
 
 func _on_back_pressed() -> void:
-	NetworkManager.disconnect_from_match()
+	await NetworkManager.leave_match()
 	await SceneManager.change_scene(MAIN_MENU_SCENE)
 
 
@@ -205,7 +213,7 @@ func _refresh_ui() -> void:
 		elif in_room:
 			guide_label.text = "Connected! Tap READY and wait for the host to start DUSTYARD."
 		else:
-			guide_label.text = "LAN: Host taps CREATE ROOM, then shares LAN IP + Port 7777 + Room ID."
+			guide_label.text = "To join on LAN, enter the Host phone's LAN IP, Port 7777, and Room ID."
 
 	if player_list != null:
 		player_list.clear()

@@ -57,6 +57,9 @@
 4. Verify both players appear in `PlayerList`. Both players ensure their status is **READY**.
 5. **Phone A**: Tap **START MATCH**. Both phones load **DUSTYARD**.
 6. Verify independent movement, remote player synchronization, firing, server-validated damage, death, and respawn.
+7. **Leave / Disconnect Verification (Phase 4.7B):**
+   - **Phone B leaves (`PAUSE → MAIN MENU`):** Phone B immediately sends `server_notify_leave`, Phone A despawns Phone B's avatar and updates room count, and Phone A continues moving and fighting normally.
+   - **Phone A (Host) leaves (`PAUSE → MAIN MENU` or `BACK`):** Phone A broadcasts `client_host_closed_room`, and Phone B safely returns to **ONLINE & LAN LOBBY** displaying `"Host left the match."`.
 
 ---
 

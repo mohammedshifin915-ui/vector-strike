@@ -15,6 +15,7 @@ signal match_started(scene_path: String)
 signal peer_joined(peer_id: int)
 signal peer_left(peer_id: int)
 signal room_start_blocked(reason: String)
+signal host_disconnected(reason: String)
 
 const DUSTYARD_SCENE := "res://scenes/maps/dustyard/dustyard.tscn"
 const LOBBY_SCENE := "res://scenes/ui/lobby_menu.tscn"
@@ -163,6 +164,29 @@ func reconnect_last_server() -> Error:
 	return join_room(_last_host, _last_port, _expected_room_id)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_online_match():
+		if multiplayer.is_server():
+			client_host_closed_room.rpc("Host closed the game.")
+		else:
+			server_notify_leave.rpc_id(1)
+		if _peer != null:
+			_peer.poll()
+		disconnect_from_match(false)
+
+
+func leave_match() -> void:
+	if is_online_match() and _peer != null:
+		if multiplayer.is_server():
+			client_host_closed_room.rpc("Host left the match.")
+		else:
+			server_notify_leave.rpc_id(1)
+		_peer.poll()
+		if is_inside_tree():
+			await get_tree().process_frame
+	disconnect_from_match(true)
+
+
 func disconnect_from_match(emit_state: bool = true) -> void:
 	_unbind_multiplayer_signals()
 	if _peer != null:
@@ -250,6 +274,25 @@ func host_return_to_lobby() -> void:
 	_broadcast_room_state()
 	_log_server("return_to_lobby", {"room_id": room_info.get("room_id", "")})
 	client_return_to_lobby.rpc(LOBBY_SCENE)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_notify_leave() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		return
+	_handle_server_peer_departure(sender_id, "client_leave")
+	if _peer != null and _peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+		_peer.disconnect_peer(sender_id, true)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_host_closed_room(reason: String) -> void:
+	_set_error(reason)
+	disconnect_from_match(false)
+	host_disconnected.emit(reason)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -348,6 +391,7 @@ func _on_peer_connected(peer_id: int) -> void:
 	if multiplayer.is_server():
 		var enet_peer := _peer.get_peer(peer_id)
 		if enet_peer != null:
+			enet_peer.set_timeout(16, 4000, 8000)
 			var remote_ip := enet_peer.get_remote_address()
 			if remote_ip != "127.0.0.1" and remote_ip != "::1" and not remote_ip.is_empty():
 				var now := Time.get_unix_time_from_system()
@@ -367,9 +411,17 @@ func _on_peer_connected(peer_id: int) -> void:
 
 func _on_peer_disconnected(peer_id: int) -> void:
 	if multiplayer.is_server():
-		room_players.erase(peer_id)
-		_log_server("peer_disconnected", {"peer_id": peer_id, "remaining": room_players.size()})
-		_broadcast_room_state()
+		_handle_server_peer_departure(peer_id, "peer_disconnected")
+
+
+func _handle_server_peer_departure(peer_id: int, reason: String) -> void:
+	if not multiplayer.is_server():
+		return
+	if not room_players.has(peer_id) and PlayerManager.get_player(peer_id) == null:
+		return
+	room_players.erase(peer_id)
+	_log_server(reason, {"peer_id": peer_id, "remaining": room_players.size()})
+	_broadcast_room_state()
 	peer_left.emit(peer_id)
 
 
@@ -385,8 +437,10 @@ func _on_connection_failed() -> void:
 
 
 func _on_server_disconnected() -> void:
-	_set_error("Lost connection to server.")
+	var msg := "Lost connection to host/server."
+	_set_error(msg)
 	disconnect_from_match(false)
+	host_disconnected.emit(msg)
 
 
 func _on_scene_changing(target_path: String) -> void:

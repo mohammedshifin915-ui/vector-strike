@@ -38,6 +38,8 @@ func _exit_tree() -> void:
 		NetworkManager.peer_joined.disconnect(_on_online_peer_joined)
 	if NetworkManager.peer_left.is_connected(_on_online_peer_left):
 		NetworkManager.peer_left.disconnect(_on_online_peer_left)
+	if NetworkManager.host_disconnected.is_connected(_on_host_disconnected):
+		NetworkManager.host_disconnected.disconnect(_on_host_disconnected)
 
 
 func _setup_online_match() -> void:
@@ -49,7 +51,17 @@ func _setup_online_match() -> void:
 		for peer_id: int in NetworkManager.room_players.keys():
 			_server_spawn_peer(peer_id)
 	else:
+		if not NetworkManager.host_disconnected.is_connected(_on_host_disconnected):
+			NetworkManager.host_disconnected.connect(_on_host_disconnected)
 		server_request_spawn.rpc_id(1)
+
+
+func _on_host_disconnected(_reason: String) -> void:
+	InputManager.reset_inputs()
+	GameStateManager.set_paused(false)
+	GameStateManager.transition_to(GameStateManager.State.LOBBY)
+	if is_inside_tree() and get_tree().current_scene == self:
+		SceneManager.change_scene(NetworkManager.LOBBY_SCENE)
 
 
 func _on_online_peer_joined(peer_id: int) -> void:
@@ -106,6 +118,7 @@ func rpc_spawn_player(peer_id: int, pos: Vector3, yaw: float) -> void:
 func rpc_despawn_player(peer_id: int) -> void:
 	var node := PlayerManager.get_player(peer_id)
 	if node != null:
+		PlayerManager.unregister_player(peer_id, node)
 		node.queue_free()
 
 
