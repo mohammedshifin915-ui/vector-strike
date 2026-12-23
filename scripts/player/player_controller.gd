@@ -2,6 +2,10 @@ class_name PlayerController
 extends CharacterBody3D
 ## Third-person 3D character controller with rigged visual, weapons, health, and ENet sync.
 
+const FOOTSTEP_SFX := preload("res://assets/audio/sfx_footstep.wav")
+const MEDKIT_SFX := preload("res://assets/audio/sfx_medkit.wav")
+const DAMAGE_SFX := preload("res://assets/audio/sfx_damage.wav")
+
 signal jumped
 signal landed
 signal state_updated(state: Dictionary)
@@ -70,6 +74,7 @@ var is_healing: bool = false
 var _heal_timer: float = 0.0
 var _heal_duration: float = 3.5
 var _heal_amount: float = 75.0
+var _step_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -420,12 +425,18 @@ func fire_from_camera() -> bool:
 			return false
 		var w := weapon_controller.get_current_weapon()
 		_client_fire_cooldown = 1.0 / maxf(0.1, w.fire_rate if w != null else 5.0)
+		if camera_rig != null and w != null:
+			camera_rig.apply_recoil(w.recoil_pitch_deg, w.recoil_yaw_deg, w.recoil_recovery_speed)
 		server_request_fire.rpc_id(1, ray_origin, ray_dir, weapon_controller.get_current_slot())
 		return true
 
 	var fired := weapon_controller.try_fire(self, peer_id, ray_origin, ray_dir)
+	if fired and camera_rig != null and is_local_controlled():
+		var w := weapon_controller.get_current_weapon()
+		if w != null:
+			camera_rig.apply_recoil(w.recoil_pitch_deg, w.recoil_yaw_deg, w.recoil_recovery_speed)
 	if fired and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
-		client_on_shot_fired.rpc(weapon_controller.get_current_slot(), weapon_controller.get_last_hit_actor())
+		client_on_shot_fired.rpc(weapon_controller.get_current_slot(), weapon_controller.get_last_hit_actor(), weapon_controller.get_last_killed_actor())
 	return fired
 
 
@@ -494,15 +505,15 @@ func server_request_fire(ray_origin: Vector3, ray_dir: Vector3, slot: int) -> vo
 	var fired := weapon_controller.try_fire(self, peer_id, ray_origin, ray_dir.normalized())
 	if fired:
 		_server_next_fire_msec = now_msec + min_interval_msec
-		client_on_shot_fired.rpc(slot, weapon_controller.get_last_hit_actor())
+		client_on_shot_fired.rpc(slot, weapon_controller.get_last_hit_actor(), weapon_controller.get_last_killed_actor())
 
 
 @rpc("authority", "call_remote", "reliable")
-func client_on_shot_fired(slot: int, hit_actor: bool) -> void:
+func client_on_shot_fired(slot: int, hit_actor: bool, killed_actor: bool = false) -> void:
 	if weapon_controller != null:
 		if weapon_controller.get_current_slot() != slot:
 			weapon_controller.switch_weapon(slot)
-		weapon_controller.play_remote_shot_fx(hit_actor)
+		weapon_controller.play_remote_shot_fx(hit_actor, killed_actor)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -599,6 +610,8 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 	var grounded := is_on_floor()
 	if grounded and not _was_on_floor:
 		landed.emit()
+		if is_local_controlled():
+			AudioManager.play_sfx_3d(FOOTSTEP_SFX, global_position, -6.0, 0.82)
 	_was_on_floor = grounded
 
 	if grounded:
@@ -642,6 +655,11 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, rotation_speed * delta)
 		var horiz_speed := Vector2(velocity.x, velocity.z).length()
 		visual_root.update_locomotion(delta, horiz_speed, move_speed, grounded, velocity.y, is_aiming)
+		if grounded and horiz_speed > 2.2 and is_local_controlled():
+			_step_timer -= delta
+			if _step_timer <= 0.0:
+				_step_timer = clampf(1.8 / maxf(2.0, horiz_speed), 0.24, 0.45)
+				AudioManager.play_sfx_3d(FOOTSTEP_SFX, global_position, -10.0, randf_range(0.9, 1.12))
 
 	state_updated.emit(get_sync_state())
 
@@ -657,7 +675,8 @@ func _on_server_health_changed(current: float, _maximum: float) -> void:
 
 func _on_shot_fired(_hit_actor: bool) -> void:
 	if visual_root != null:
-		visual_root.play_shoot()
+		var w := weapon_controller.get_current_weapon() if weapon_controller != null else null
+		visual_root.play_shoot(w.kickback_distance if w != null else 0.045)
 
 
 func _on_reload_started(_duration: float) -> void:
@@ -668,11 +687,15 @@ func _on_reload_started(_duration: float) -> void:
 func _on_damaged(_amount: float, _attacker_id: int) -> void:
 	if is_healing:
 		cancel_medkit()
+	if is_local_controlled():
+		AudioManager.play_sfx_2d(DAMAGE_SFX, -3.0, randf_range(0.94, 1.06))
 
 
 func _on_died(_victim_id: int, attacker_id: int) -> void:
 	if is_healing:
 		cancel_medkit()
+	if not GameStateManager.is_dedicated_server and is_inside_tree():
+		_spawn_elimination_fx()
 	velocity = Vector3.ZERO
 	_respawn_timer = health_component.respawn_delay if health_component != null else 3.0
 	if is_local_controlled():
@@ -719,6 +742,8 @@ func start_medkit() -> bool:
 	is_healing = true
 	if visual_root != null:
 		visual_root.set_healing(true)
+	if is_local_controlled():
+		AudioManager.play_sfx_2d(MEDKIT_SFX, -4.0)
 	healing_started.emit(_heal_duration)
 	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		server_request_medkit.rpc_id(1)
@@ -748,7 +773,35 @@ func _complete_medkit() -> void:
 		if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
 			client_sync_health.rpc(health_component.current_health, false, 0)
 			client_sync_healing_state.rpc(false, 0.0, medkit_count)
+	if is_local_controlled():
+		AudioManager.play_sfx_2d(MEDKIT_SFX, -2.0, 1.25)
 	healing_completed.emit(healed)
+
+
+func _spawn_elimination_fx() -> void:
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return
+	var ring := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.35
+	sm.height = 0.7
+	sm.radial_segments = 8
+	sm.rings = 4
+	ring.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.25, 0.85, 1.0, 0.65)
+	ring.material_override = mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tree.current_scene.add_child(ring)
+	ring.global_position = global_position + Vector3(0.0, 0.9, 0.0)
+	var tw := ring.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3.ONE * 2.4, 0.35)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.35)
+	tw.chain().tween_callback(ring.queue_free)
 
 
 @rpc("any_peer", "call_remote", "reliable")

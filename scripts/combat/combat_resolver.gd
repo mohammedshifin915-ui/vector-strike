@@ -53,6 +53,7 @@ static func resolve_shot(
 		var collider: Variant = result.get("collider", null)
 		var hit_pos: Vector3 = result.get("position", ray_origin + dir * max_range)
 		var hit_actor := false
+		var killed_actor := false
 
 		if collider is Node:
 			var health := (collider as Node).get_node_or_null("HealthComponent") as HealthComponent
@@ -60,10 +61,12 @@ static func resolve_shot(
 				# Authoritative damage is always computed here on the host/server, never trusted from client.
 				health.take_damage(damage_per_pellet, shooter_peer_id)
 				hit_actor = true
+				killed_actor = health.is_dead
 
 		hits.append({
 			"position": hit_pos,
 			"hit_actor": hit_actor,
+			"killed_actor": killed_actor,
 		})
 
 	return hits

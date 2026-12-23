@@ -7,6 +7,9 @@ signal ammo_changed(mag_ammo: int, reserve_ammo: int)
 signal reload_started(duration: float)
 signal reload_finished
 signal shot_fired(hit_actor: bool)
+signal shot_confirmed(hit_actor: bool, killed_actor: bool)
+
+const IMPACT_SFX := preload("res://assets/audio/sfx_impact.wav")
 
 @export var weapon_loadout: Array[WeaponData] = []
 @export var infinite_reserve: bool = false
@@ -23,6 +26,9 @@ var _active_model: Node3D
 var _muzzle_flash: MeshInstance3D
 var _flash_timer: float = 0.0
 var _last_hit_actor: bool = false
+var _last_killed_actor: bool = false
+var _kickback_offset: float = 0.0
+var _base_model_offset: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -42,6 +48,10 @@ func _process(delta: float) -> void:
 		_flash_timer -= delta
 		if _flash_timer <= 0.0 and _muzzle_flash != null:
 			_muzzle_flash.visible = false
+
+	if _active_model != null and _kickback_offset > 0.0001:
+		_kickback_offset = lerpf(_kickback_offset, 0.0, clampf(16.0 * delta, 0.0, 1.0))
+		_active_model.position = _base_model_offset + Vector3(0.0, 0.0, _kickback_offset)
 
 	if _is_reloading:
 		_reload_timer -= delta
@@ -63,6 +73,10 @@ func get_current_slot() -> int:
 
 func get_last_hit_actor() -> bool:
 	return _last_hit_actor
+
+
+func get_last_killed_actor() -> bool:
+	return _last_killed_actor
 
 
 func get_current_weapon() -> WeaponData:
@@ -113,8 +127,9 @@ func try_fire(shooter: Node3D, shooter_peer_id: int, ray_origin: Vector3, ray_di
 	ammo_changed.emit(get_current_mag(), get_current_reserve())
 
 	_show_muzzle_flash()
+	_kickback_offset = w.kickback_distance
 	if w.fire_sfx != null and shooter != null:
-		AudioManager.play_sfx_3d(w.fire_sfx, shooter.global_position, -2.0)
+		AudioManager.play_sfx_3d(w.fire_sfx, shooter.global_position, -2.0, randf_range(0.95, 1.05))
 
 	var hits := CombatResolver.resolve_shot(
 		shooter.get_world_3d(),
@@ -129,22 +144,31 @@ func try_fire(shooter: Node3D, shooter_peer_id: int, ray_origin: Vector3, ray_di
 	)
 
 	var hit_actor := false
+	var killed_actor := false
 	for h in hits:
 		if bool(h.get("hit_actor", false)):
 			hit_actor = true
-			break
+		if bool(h.get("killed_actor", false)):
+			killed_actor = true
+		elif not GameStateManager.is_dedicated_server and h.has("position"):
+			_spawn_impact_fx(shooter.get_world_3d(), h["position"])
 
 	_last_hit_actor = hit_actor
+	_last_killed_actor = killed_actor
 	shot_fired.emit(hit_actor)
+	shot_confirmed.emit(hit_actor, killed_actor)
 	return true
 
 
-func play_remote_shot_fx(hit_actor: bool) -> void:
+func play_remote_shot_fx(hit_actor: bool, killed_actor: bool = false) -> void:
 	var w := get_current_weapon()
 	_show_muzzle_flash()
+	if w != null:
+		_kickback_offset = w.kickback_distance
 	if w != null and w.fire_sfx != null and get_parent() is Node3D:
-		AudioManager.play_sfx_3d(w.fire_sfx, (get_parent() as Node3D).global_position, -2.0)
+		AudioManager.play_sfx_3d(w.fire_sfx, (get_parent() as Node3D).global_position, -2.0, randf_range(0.95, 1.05))
 	shot_fired.emit(hit_actor)
+	shot_confirmed.emit(hit_actor, killed_actor)
 
 
 func start_reload() -> void:
@@ -209,7 +233,8 @@ func _equip_visual(index: int) -> void:
 	if _active_model == null:
 		return
 	_active_model.scale = w.model_scale
-	_active_model.position = w.model_offset
+	_base_model_offset = w.model_offset
+	_active_model.position = _base_model_offset
 	_active_model.rotation_degrees = w.model_rotation_deg
 	_weapon_socket.add_child(_active_model)
 
@@ -233,3 +258,29 @@ func _show_muzzle_flash() -> void:
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = true
 		_flash_timer = 0.045
+
+
+func _spawn_impact_fx(world: World3D, pos: Vector3) -> void:
+	if GameStateManager.is_dedicated_server or world == null:
+		return
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return
+	AudioManager.play_sfx_3d(IMPACT_SFX, pos, -8.0, randf_range(0.9, 1.15))
+	var spark := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.07
+	sm.height = 0.14
+	sm.radial_segments = 6
+	sm.rings = 3
+	spark.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.82, 0.35, 1.0)
+	spark.material_override = mat
+	spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tree.current_scene.add_child(spark)
+	spark.global_position = pos
+	var tw := spark.create_tween()
+	tw.tween_property(spark, "scale", Vector3.ONE * 0.05, 0.14)
+	tw.tween_callback(spark.queue_free)

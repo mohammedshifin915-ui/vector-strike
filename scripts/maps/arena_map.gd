@@ -5,6 +5,7 @@ extends Node3D
 signal map_ready(map_id: String)
 
 const SpawnPointScript := preload("res://scripts/maps/spawn_point.gd")
+const MatchManagerScript := preload("res://scripts/game_modes/match_manager.gd")
 
 @export var map_id: String = "arena_01"
 @export var map_display_name: String = "DUSTYARD"
@@ -16,11 +17,13 @@ const SpawnPointScript := preload("res://scripts/maps/spawn_point.gd")
 @onready var spawn_container: Node3D = get_node_or_null("SpawnPoints")
 
 var _spawn_points: Array[Marker3D] = []
+var match_manager: MatchManager
 
 
 func _ready() -> void:
 	InputManager.reset_inputs()
 	_collect_spawn_points()
+	_ensure_match_manager()
 
 	if NetworkManager.is_online_match():
 		_setup_online_match()
@@ -30,7 +33,32 @@ func _ready() -> void:
 		if bot_scene != null and GameStateManager.current_state == GameStateManager.State.PLAYING_OFFLINE:
 			_spawn_offline_bots()
 
+	if match_manager != null and (not multiplayer.has_multiplayer_peer() or multiplayer.is_server()):
+		match_manager.start_match()
+
 	map_ready.emit(map_id)
+
+
+func _ensure_match_manager() -> void:
+	match_manager = get_node_or_null("MatchManager") as MatchManager
+	if match_manager == null:
+		match_manager = MatchManagerScript.new()
+		match_manager.name = "MatchManager"
+		add_child(match_manager)
+
+
+func _register_actor_for_match(actor: PlayerController, display_name: String) -> void:
+	if match_manager == null or actor == null:
+		return
+	match_manager.register_participant(actor.peer_id, display_name)
+	if (not multiplayer.has_multiplayer_peer() or multiplayer.is_server()) and actor.health_component != null:
+		if not actor.health_component.died.is_connected(_on_actor_died):
+			actor.health_component.died.connect(_on_actor_died)
+
+
+func _on_actor_died(victim_id: int, attacker_id: int) -> void:
+	if match_manager != null:
+		match_manager.record_kill(attacker_id, victim_id)
 
 
 func _exit_tree() -> void:
@@ -112,6 +140,8 @@ func rpc_spawn_player(peer_id: int, pos: Vector3, yaw: float) -> void:
 	player.transform = Transform3D(Basis.IDENTITY, pos)
 	add_child(player)
 	player.apply_spawn_orientation(yaw)
+	var pname := str(NetworkManager.room_players.get(peer_id, {}).get("name", "Pilot %d" % peer_id))
+	_register_actor_for_match(player, pname)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -129,6 +159,7 @@ func _spawn_offline_bots() -> void:
 		if existing is Node3D:
 			avoid.append((existing as Node3D).global_position)
 
+	var diff := BotConfig.from_string(str(ConfigManager.get_value("gameplay", "bot_difficulty", "medium")))
 	for i in range(target_count):
 		var bot_peer_id := 100 + i
 		var bot := bot_scene.instantiate() as PlayerController
@@ -146,7 +177,11 @@ func _spawn_offline_bots() -> void:
 		bot.name = "Bot_%d" % (i + 1)
 		bot.transform = Transform3D(Basis.IDENTITY, spawn_xform.origin)
 		add_child(bot)
+		var bot_ctrl := bot.get_node_or_null("BotController") as BotController
+		if bot_ctrl != null:
+			bot_ctrl.apply_config(BotConfig.create_preset(diff))
 		bot.apply_spawn_orientation(spawn_xform.basis.get_euler().y)
+		_register_actor_for_match(bot, "Bot #%d" % (i + 1))
 		avoid.append(bot.global_position)
 
 
@@ -200,6 +235,7 @@ func spawn_player(peer_id: int, team_id: int = 0) -> PlayerController:
 	player.transform = Transform3D(Basis.IDENTITY, spawn_xform.origin)
 	add_child(player)
 	player.apply_spawn_orientation(spawn_xform.basis.get_euler().y)
+	_register_actor_for_match(player, "You")
 	return player
 
 

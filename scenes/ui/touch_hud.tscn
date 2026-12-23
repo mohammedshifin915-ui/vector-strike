@@ -30,6 +30,32 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
+[node name="DamageVignette" type="ColorRect" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.85, 0.08, 0.08, 0.0)
+
+[node name="KillFeedLabel" type="Label" parent="Root"]
+visible = false
+modulate = Color(1, 0.85, 0.25, 1)
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -160.0
+offset_top = 60.0
+offset_right = 160.0
+offset_bottom = 86.0
+grow_horizontal = 2
+text = "ELIMINATION!"
+horizontal_alignment = 1
+
 [node name="TopLeftGuard" type="Control" parent="Root"]
 layout_mode = 1
 anchors_preset = -1
@@ -528,3 +554,62 @@ horizontal_alignment = 1
 layout_mode = 2
 text = "Respawning in 3.0s..."
 horizontal_alignment = 1
+
+[node name="ScoreboardOverlay" type="ColorRect" parent="Root"]
+visible = false
+process_mode = 3
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.06, 0.09, 0.78)
+
+[node name="Panel" type="PanelContainer" parent="Root/ScoreboardOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -170.0
+offset_right = 240.0
+offset_bottom = 170.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/ScoreboardOverlay/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="Root/ScoreboardOverlay/Panel/VBox"]
+layout_mode = 2
+text = "MATCH COMPLETE — SCOREBOARD"
+horizontal_alignment = 1
+
+[node name="HeaderLabel" type="Label" parent="Root/ScoreboardOverlay/Panel/VBox"]
+layout_mode = 2
+text = "PLAYER                 K   D   SCORE"
+
+[node name="ScoreList" type="VBoxContainer" parent="Root/ScoreboardOverlay/Panel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+
+[node name="ButtonsRow" type="HBoxContainer" parent="Root/ScoreboardOverlay/Panel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PlayAgainButton" type="Button" parent="Root/ScoreboardOverlay/Panel/VBox/ButtonsRow"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "PLAY AGAIN"
+
+[node name="ExitMenuButton" type="Button" parent="Root/ScoreboardOverlay/Panel/VBox/ButtonsRow"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "MAIN MENU"

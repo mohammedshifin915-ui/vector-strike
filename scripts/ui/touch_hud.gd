@@ -4,6 +4,7 @@ extends CanvasLayer
 ## posture controls (Crouch/Prone/Stand), match timer/score, and custom HUD Layout Editor.
 
 const HITMARKER_SFX := preload("res://assets/audio/sfx_hitmarker.wav")
+const KILL_SFX := preload("res://assets/audio/sfx_kill.wav")
 const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const HudLayoutManagerScript := preload("res://scripts/ui/hud_layout_manager.gd")
 const FireJoystickScript := preload("res://scripts/ui/fire_joystick.gd")
@@ -16,6 +17,8 @@ const FireJoystickScript := preload("res://scripts/ui/fire_joystick.gd")
 @onready var weapon_label: Label = $Root/WeaponPanel/WeaponName
 @onready var ammo_label: Label = $Root/WeaponPanel/AmmoLabel
 @onready var hitmarker: Label = $Root/Crosshair/Hitmarker
+@onready var damage_vignette: ColorRect = $Root/DamageVignette
+@onready var kill_feed_label: Label = $Root/KillFeedLabel
 
 @onready var joystick: Control = $Root/VirtualJoystick
 @onready var look_area: Control = $Root/TouchLookArea
@@ -56,9 +59,16 @@ const FireJoystickScript := preload("res://scripts/ui/fire_joystick.gd")
 
 @onready var death_overlay: Control = $Root/DeathOverlay
 @onready var respawn_label: Label = $Root/DeathOverlay/Panel/VBox/RespawnLabel
+@onready var scoreboard_overlay: Control = $Root/ScoreboardOverlay
+@onready var scoreboard_list: VBoxContainer = $Root/ScoreboardOverlay/Panel/VBox/ScoreList
+@onready var play_again_button: Button = $Root/ScoreboardOverlay/Panel/VBox/ButtonsRow/PlayAgainButton
+@onready var exit_menu_button: Button = $Root/ScoreboardOverlay/Panel/VBox/ButtonsRow/ExitMenuButton
 
 var _bound_player: PlayerController
+var _match_manager: MatchManager
 var _hitmarker_timer: float = 0.0
+var _damage_flash_timer: float = 0.0
+var _kill_feed_timer: float = 0.0
 var _match_elapsed: float = 0.0
 var _score: int = 0
 
@@ -140,12 +150,19 @@ func _ready() -> void:
 		hud_editor_overlay.visible = false
 	if death_overlay != null:
 		death_overlay.visible = false
+	if scoreboard_overlay != null:
+		scoreboard_overlay.visible = false
+	if play_again_button != null:
+		play_again_button.pressed.connect(_on_restart_pressed)
+	if exit_menu_button != null:
+		exit_menu_button.pressed.connect(_on_main_menu_pressed)
 	if hitmarker != null:
 		hitmarker.visible = false
 
 	_layout_data = HudLayoutManagerScript.load_layout()
 	get_viewport().size_changed.connect(_apply_hud_layout)
 	call_deferred("_apply_hud_layout")
+	call_deferred("_bind_match_manager")
 
 	GameStateManager.pause_toggled.connect(_on_pause_toggled)
 	PlayerManager.player_registered.connect(_on_player_registered)
@@ -225,15 +242,30 @@ func _process(delta: float) -> void:
 	if fps_label != null:
 		fps_label.text = "FPS %d" % Engine.get_frames_per_second()
 	if not get_tree().paused:
-		_match_elapsed += delta
-		if match_timer_label != null:
-			var mins := int(_match_elapsed) / 60
-			var secs := int(_match_elapsed) % 60
-			match_timer_label.text = "%02d:%02d" % [mins, secs]
+		if _match_manager != null and _match_manager.current_phase == NetworkProtocol.MatchPhase.IN_PROGRESS:
+			var rem := int(ceilf(_match_manager.time_remaining))
+			if match_timer_label != null:
+				match_timer_label.text = "%02d:%02d" % [rem / 60, rem % 60]
+		else:
+			_match_elapsed += delta
+			if match_timer_label != null:
+				var mins := int(_match_elapsed) / 60
+				var secs := int(_match_elapsed) % 60
+				match_timer_label.text = "%02d:%02d" % [mins, secs]
 	if _hitmarker_timer > 0.0:
 		_hitmarker_timer -= delta
 		if _hitmarker_timer <= 0.0 and hitmarker != null:
 			hitmarker.visible = false
+	if _damage_flash_timer > 0.0:
+		_damage_flash_timer -= delta
+		if damage_vignette != null:
+			damage_vignette.color.a = clampf(_damage_flash_timer * 1.4, 0.0, 0.35)
+			if _damage_flash_timer <= 0.0:
+				damage_vignette.visible = false
+	if _kill_feed_timer > 0.0:
+		_kill_feed_timer -= delta
+		if _kill_feed_timer <= 0.0 and kill_feed_label != null:
+			kill_feed_label.visible = false
 	if death_overlay != null and death_overlay.visible and _bound_player != null and respawn_label != null:
 		var rem := _bound_player.get_respawn_remaining()
 		respawn_label.text = "Respawning in %.1fs..." % rem
@@ -261,6 +293,7 @@ func _bind_player(player: PlayerController) -> void:
 
 	if player.health_component != null:
 		player.health_component.health_changed.connect(_on_health_changed)
+		player.health_component.damaged.connect(_on_player_damaged)
 		player.health_component.died.connect(_on_player_died)
 		player.health_component.respawned.connect(_on_player_respawned)
 		_on_health_changed(player.health_component.current_health, player.health_component.max_health)
@@ -269,7 +302,7 @@ func _bind_player(player: PlayerController) -> void:
 		player.weapon_controller.weapon_switched.connect(_on_weapon_switched)
 		player.weapon_controller.ammo_changed.connect(_on_ammo_changed)
 		player.weapon_controller.reload_started.connect(_on_reload_started)
-		player.weapon_controller.shot_fired.connect(_on_shot_fired)
+		player.weapon_controller.shot_confirmed.connect(_on_shot_confirmed)
 		var w := player.weapon_controller.get_current_weapon()
 		if w != null:
 			_on_weapon_switched(w, player.weapon_controller.get_current_mag(), player.weapon_controller.get_current_reserve())
@@ -370,15 +403,96 @@ func _on_reload_started(_duration: float) -> void:
 		ammo_label.text = "RELOADING..."
 
 
-func _on_shot_fired(hit_actor: bool) -> void:
+func _bind_match_manager() -> void:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var mm := scene.get_node_or_null("MatchManager") as MatchManager
+	if mm == null or _match_manager == mm:
+		return
+	_match_manager = mm
+	mm.phase_changed.connect(_on_match_phase_changed)
+	mm.scoreboard_updated.connect(_on_scoreboard_updated)
+	mm.kill_recorded.connect(_on_match_kill_recorded)
+	if mm.current_phase == NetworkProtocol.MatchPhase.POST_MATCH:
+		_on_match_phase_changed(mm.current_phase)
+
+
+func _on_match_kill_recorded(killer_id: int, _victim_id: int, killer_name: String, victim_name: String) -> void:
+	if kill_feed_label != null and killer_id != 0:
+		kill_feed_label.text = "%s eliminated %s" % [killer_name, victim_name]
+		kill_feed_label.visible = true
+		_kill_feed_timer = 2.0
+
+
+func _on_scoreboard_updated(entries: Array) -> void:
+	if _bound_player != null:
+		for e: Dictionary in entries:
+			if int(e.get("peer_id", -1)) == _bound_player.peer_id:
+				_score = int(e.get("score", _score))
+				if score_label != null:
+					score_label.text = "SCORE %d" % _score
+				break
+	if scoreboard_overlay != null and scoreboard_overlay.visible:
+		_populate_scoreboard(entries)
+
+
+func _on_match_phase_changed(new_phase: NetworkProtocol.MatchPhase) -> void:
+	if new_phase == NetworkProtocol.MatchPhase.POST_MATCH:
+		InputManager.reset_inputs()
+		_set_gameplay_controls_visible(false)
+		if _match_manager != null:
+			_populate_scoreboard(_match_manager.get_sorted_scoreboard())
+		if scoreboard_overlay != null:
+			scoreboard_overlay.visible = true
+		if not NetworkManager.is_online_match():
+			get_tree().paused = true
+
+
+func _populate_scoreboard(entries: Array) -> void:
+	if scoreboard_list == null:
+		return
+	for c in scoreboard_list.get_children():
+		c.queue_free()
+	var shown := 0
+	for e: Dictionary in entries:
+		if shown >= 8:
+			break
+		var lbl := Label.new()
+		var pname := str(e.get("name", "Pilot")).substr(0, 18)
+		lbl.text = "%-18s  %2d  %2d   %4d" % [pname, int(e.get("kills", 0)), int(e.get("deaths", 0)), int(e.get("score", 0))]
+		scoreboard_list.add_child(lbl)
+		shown += 1
+
+
+func _on_player_damaged(_amount: float, _attacker_id: int) -> void:
+	if damage_vignette != null:
+		damage_vignette.visible = true
+		damage_vignette.color.a = 0.35
+		_damage_flash_timer = 0.25
+
+
+func _on_shot_confirmed(hit_actor: bool, killed_actor: bool) -> void:
 	if hit_actor:
-		_score += 10
+		_score += 100 if killed_actor else 10
 		if score_label != null:
 			score_label.text = "SCORE %d" % _score
 		if hitmarker != null:
+			hitmarker.modulate = Color(1.0, 0.22, 0.15, 1.0) if killed_actor else Color(1.0, 0.85, 0.35, 1.0)
 			hitmarker.visible = true
-			_hitmarker_timer = 0.14
-		AudioManager.play_sfx_2d(HITMARKER_SFX, -3.0)
+			_hitmarker_timer = 0.22 if killed_actor else 0.14
+		if killed_actor:
+			if kill_feed_label != null:
+				kill_feed_label.text = "ELIMINATION +100"
+				kill_feed_label.visible = true
+				_kill_feed_timer = 1.6
+			AudioManager.play_sfx_2d(KILL_SFX, -1.5)
+		else:
+			AudioManager.play_sfx_2d(HITMARKER_SFX, -3.0)
+
+
+func _on_shot_fired(hit_actor: bool) -> void:
+	_on_shot_confirmed(hit_actor, false)
 
 
 func _on_pause_pressed() -> void:

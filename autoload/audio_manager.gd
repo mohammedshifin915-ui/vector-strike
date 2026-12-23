@@ -49,14 +49,18 @@ func play_sfx_2d(stream: AudioStream, volume_db: float = 0.0, pitch_scale: float
 			return
 
 
-func play_sfx_3d(stream: AudioStream, world_position: Vector3, volume_db: float = 0.0) -> void:
+func play_sfx_3d(stream: AudioStream, world_position: Vector3, volume_db: float = 0.0, pitch_scale: float = 1.0) -> void:
 	if stream == null or GameStateManager.is_dedicated_server:
+		return
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	if cam != null and cam.global_position.distance_squared_to(world_position) > 45.0 * 45.0:
 		return
 	for p in _players_3d:
 		if not p.playing:
 			p.stream = stream
 			p.global_position = world_position
 			p.volume_db = volume_db
+			p.pitch_scale = pitch_scale
 			p.play()
 			return
 

@@ -31,6 +31,7 @@ var _aim_pitch: float = 0.0
 var _target_aim_pitch: float = 0.0
 var _is_healing: bool = false
 var _heal_weight: float = 0.0
+var _recoil_kick: float = 0.0
 
 var _bone_indices: Dictionary = {}
 
@@ -66,10 +67,11 @@ func _process(delta: float) -> void:
 		_model_root.rotation.x = lerpf(0.0, 1.54, _prone_weight)
 
 	_aim_pitch = lerpf(_aim_pitch, _target_aim_pitch, clampf(16.0 * delta, 0.0, 1.0))
+	_recoil_kick = lerpf(_recoil_kick, 0.0, clampf(18.0 * delta, 0.0, 1.0))
 
 	if weapon_socket != null and _hand_anchor != null and not _is_dead and is_inside_tree():
-		weapon_socket.global_position = _hand_anchor.global_position
-		weapon_socket.rotation = Vector3(_aim_pitch, 0.0, 0.0)
+		weapon_socket.global_position = _hand_anchor.global_position + global_transform.basis.z * _recoil_kick
+		weapon_socket.rotation = Vector3(_aim_pitch + _recoil_kick * 1.4, 0.0, 0.0)
 
 
 func _setup_character(scene: PackedScene) -> void:
@@ -287,7 +289,8 @@ func update_locomotion(delta: float, horiz_speed: float, max_speed: float, on_fl
 			_state_machine.travel("Locomotion")
 
 
-func play_shoot() -> void:
+func play_shoot(kick: float = 0.045) -> void:
+	_recoil_kick = clampf(kick, 0.02, 0.12)
 	if _anim_tree != null and not _is_dead:
 		_anim_tree.set("parameters/ShootOneShot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 

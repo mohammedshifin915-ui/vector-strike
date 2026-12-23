@@ -63,8 +63,9 @@ func _ready() -> void:
 	_perception = BotPerception.new()
 	_perception.name = "BotPerception"
 	add_child(_perception)
-	if config != null:
-		_perception.detection_range = config.detection_range
+	if config == null:
+		config = BotConfig.create_preset(BotConfig.from_string(str(ConfigManager.get_value("gameplay", "bot_difficulty", "medium"))))
+	apply_config(config)
 
 	_nav_agent = get_parent().get_node_or_null("NavigationAgent3D") as NavigationAgent3D
 	if waypoints.is_empty():
@@ -296,12 +297,22 @@ func _drive_patrol_movement() -> void:
 	_move_toward_point(target_wp, config.patrol_speed_scale if config != null else 0.78)
 
 
+func apply_config(cfg: BotConfig) -> void:
+	if cfg == null:
+		return
+	config = cfg
+	attack_range = cfg.attack_range
+	if _perception != null:
+		_perception.detection_range = cfg.detection_range
+
+
 func _drive_chase_movement() -> void:
 	if not _is_target_valid(_current_target):
 		current_state = AIState.SEARCH
 		_search_timer = 3.0
 		return
-	_move_toward_point(_current_target.global_position, 0.90)
+	var chase_speed := clampf(0.85 * (config.aggression if config != null else 1.0), 0.55, 1.0)
+	_move_toward_point(_current_target.global_position, chase_speed)
 
 
 func _drive_search_movement(delta: float) -> void:
@@ -369,8 +380,9 @@ func _drive_combat(delta: float) -> void:
 		return
 	_fire_timer -= delta
 	if _fire_timer <= 0.0:
-		_fire_timer = 0.75
-		var jitter := Vector3(randf_range(-0.35, 0.35), randf_range(-0.15, 0.25), randf_range(-0.35, 0.35))
+		_fire_timer = config.fire_interval if config != null else 0.72
+		var jit := config.aim_jitter if config != null else 0.35
+		var jitter := Vector3(randf_range(-jit, jit), randf_range(-jit * 0.45, jit * 0.65), randf_range(-jit, jit))
 		var aim_pos := _current_target.global_position + Vector3(0.0, 1.25, 0.0) + jitter
 		_body.fire_at_target(aim_pos)
 

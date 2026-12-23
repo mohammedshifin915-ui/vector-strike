@@ -17,6 +17,9 @@ var _pitch: float = -0.32
 var _is_active: bool = true
 var _target_height: float = 1.5
 var _current_height: float = 1.5
+var _recoil_pitch_offset: float = 0.0
+var _recoil_yaw_offset: float = 0.0
+var _recoil_recovery: float = 10.0
 
 
 func set_target_height(h: float) -> void:
@@ -74,9 +77,25 @@ func _process(delta: float) -> void:
 			deg_to_rad(max_pitch_deg)
 		)
 
-	rotation.y = _yaw
+	rotation.y = _yaw + _recoil_yaw_offset
 	if spring_arm != null:
-		spring_arm.rotation.x = _pitch
+		spring_arm.rotation.x = clampf(_pitch + _recoil_pitch_offset, deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
+
+	var rec_t := clampf(_recoil_recovery * delta, 0.0, 1.0)
+	_recoil_pitch_offset = lerpf(_recoil_pitch_offset, 0.0, rec_t)
+	_recoil_yaw_offset = lerpf(_recoil_yaw_offset, 0.0, rec_t)
+
+	if camera != null:
+		var target_fov := aim_fov if InputManager.is_aim_held() else base_fov
+		camera.fov = lerpf(camera.fov, target_fov, clampf(fov_lerp_speed * delta, 0.0, 1.0))
+
+
+func apply_recoil(pitch_deg: float, yaw_deg: float, recovery_speed: float = 10.0) -> void:
+	if not _is_active or GameStateManager.is_dedicated_server:
+		return
+	_recoil_recovery = maxf(2.0, recovery_speed)
+	_recoil_pitch_offset = clampf(_recoil_pitch_offset + deg_to_rad(pitch_deg), -0.18, 0.22)
+	_recoil_yaw_offset = clampf(_recoil_yaw_offset + deg_to_rad(randf_range(-yaw_deg, yaw_deg)), -0.12, 0.12)
 
 
 func apply_aim_assist(target_yaw: float, target_pitch: float, strength: float, delta: float) -> void:
@@ -91,10 +110,6 @@ func apply_aim_assist(target_yaw: float, target_pitch: float, strength: float, d
 	var clamped_pitch := clampf(target_pitch, deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
 	var pitch_diff := clamped_pitch - _pitch
 	_pitch = clampf(_pitch + clampf(pitch_diff, -max_step, max_step), deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))
-	rotation.y = _yaw
+	rotation.y = _yaw + _recoil_yaw_offset
 	if spring_arm != null:
-		spring_arm.rotation.x = _pitch
-
-	if camera != null:
-		var target_fov := aim_fov if InputManager.is_aim_held() else base_fov
-		camera.fov = lerpf(camera.fov, target_fov, clampf(fov_lerp_speed * delta, 0.0, 1.0))
+		spring_arm.rotation.x = clampf(_pitch + _recoil_pitch_offset, deg_to_rad(min_pitch_deg), deg_to_rad(max_pitch_deg))

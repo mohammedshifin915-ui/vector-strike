@@ -19,6 +19,10 @@ enum WeaponType {
 @export var max_range: float = 85.0
 @export var pellet_count: int = 1
 @export var spread_deg: float = 1.2
+@export var recoil_pitch_deg: float = 1.35
+@export var recoil_yaw_deg: float = 0.45
+@export var recoil_recovery_speed: float = 10.0
+@export var kickback_distance: float = 0.045
 @export var is_automatic: bool = true
 @export var model_scene: PackedScene
 @export var model_scale: Vector3 = Vector3(50.0, 50.0, 50.0)
