@@ -69,13 +69,13 @@ size = Vector3(180, 1, 150)
 size = Vector3(183, 8, 1.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_bound_ns"]
-size = Vector3(183, 3.2, 1.5)
+size = Vector3(183, 8, 1.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_bound_ew"]
 size = Vector3(1.5, 8, 150)
 
 [sub_resource type="BoxMesh" id="BoxMesh_bound_ew"]
-size = Vector3(1.5, 3.2, 150)
+size = Vector3(1.5, 8, 150)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_wh_wall_long"]
 size = Vector3(50, 6.5, 1)
@@ -165,7 +165,7 @@ map_id = "arena_01"
 map_display_name = "DUSTYARD"
 player_scene = ExtResource("3_player")
 bot_scene = ExtResource("16_bot")
-offline_bot_count = 3
+offline_bot_count = 12
 
 [node name="GraphicsSettings" type="Node" parent="."]
 script = ExtResource("5_gfx")

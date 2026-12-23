@@ -29,6 +29,9 @@ const DEFAULTS := {
 		"preferred_region": "eu-west",
 		"default_server_port": 7777,
 	},
+	"gameplay": {
+		"offline_bot_count": 12,
+	},
 }
 
 var _config := ConfigFile.new()

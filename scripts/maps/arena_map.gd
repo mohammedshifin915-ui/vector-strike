@@ -10,7 +10,7 @@ const SpawnPointScript := preload("res://scripts/maps/spawn_point.gd")
 @export var map_display_name: String = "DUSTYARD"
 @export var player_scene: PackedScene
 @export var bot_scene: PackedScene
-@export var offline_bot_count: int = 3
+@export var offline_bot_count: int = 12
 @export var spawn_local_player_on_ready: bool = true
 
 @onready var spawn_container: Node3D = get_node_or_null("SpawnPoints")
@@ -123,22 +123,31 @@ func rpc_despawn_player(peer_id: int) -> void:
 
 
 func _spawn_offline_bots() -> void:
-	for i in range(offline_bot_count):
+	var target_count := clampi(int(ConfigManager.get_value("gameplay", "offline_bot_count", offline_bot_count)), 0, 16)
+	var avoid: Array[Vector3] = []
+	for existing in PlayerManager.get_all_players():
+		if existing is Node3D:
+			avoid.append((existing as Node3D).global_position)
+
+	for i in range(target_count):
 		var bot_peer_id := 100 + i
-		var avoid: Array[Vector3] = []
-		for existing in PlayerManager.get_all_players():
-			if existing is Node3D:
-				avoid.append((existing as Node3D).global_position)
 		var bot := bot_scene.instantiate() as PlayerController
 		if bot == null:
 			continue
-		var spawn_xform := get_spawn_transform(2, avoid)
+		# Distribute bots across all 12 spawn points while avoiding players and other bots.
+		var spawn_xform := get_spawn_transform(0, avoid)
+		for existing_pos: Vector3 in avoid:
+			if spawn_xform.origin.distance_to(existing_pos) < 2.2:
+				var angle := float(i) * 1.15
+				spawn_xform.origin += Vector3(cos(angle) * 2.4, 0.0, sin(angle) * 2.4)
+				break
 		bot.peer_id = bot_peer_id
 		bot.is_bot = true
 		bot.name = "Bot_%d" % (i + 1)
 		bot.transform = Transform3D(Basis.IDENTITY, spawn_xform.origin)
 		add_child(bot)
 		bot.apply_spawn_orientation(spawn_xform.basis.get_euler().y)
+		avoid.append(bot.global_position)
 
 
 func get_spawn_points(team_id: int = 0) -> Array[Marker3D]:
