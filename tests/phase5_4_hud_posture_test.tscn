@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/phase5_4_hud_posture_test.gd" id="1_54"]
+
+[node name="Phase54HudPostureTest" type="Node"]
+script = ExtResource("1_54")

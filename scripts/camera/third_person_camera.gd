@@ -15,6 +15,12 @@ extends Node3D
 var _yaw: float = 0.0
 var _pitch: float = -0.32
 var _is_active: bool = true
+var _target_height: float = 1.5
+var _current_height: float = 1.5
+
+
+func set_target_height(h: float) -> void:
+	_target_height = clampf(h, 0.4, 1.8)
 
 
 func _ready() -> void:
@@ -35,7 +41,7 @@ func get_yaw() -> float:
 func snap_to_target() -> void:
 	var parent_node := get_parent() as Node3D
 	if parent_node != null:
-		global_position = parent_node.global_position + Vector3(0.0, 1.5, 0.0)
+		global_position = parent_node.global_position + Vector3(0.0, _current_height, 0.0)
 		rotation.y = _yaw
 
 
@@ -51,9 +57,10 @@ func _process(delta: float) -> void:
 	if not _is_active or GameStateManager.is_dedicated_server:
 		return
 
+	_current_height = lerpf(_current_height, _target_height, clampf(10.0 * delta, 0.0, 1.0))
 	var parent_node := get_parent() as Node3D
 	if parent_node != null:
-		var target_pos := parent_node.global_position + Vector3(0.0, 1.5, 0.0)
+		var target_pos := parent_node.global_position + Vector3(0.0, _current_height, 0.0)
 		global_position = global_position.lerp(target_pos, clampf(follow_smoothness * delta, 0.0, 1.0))
 
 	var look_delta := InputManager.consume_look_delta()

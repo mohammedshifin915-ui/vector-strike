@@ -5,6 +5,9 @@ signal jump_requested
 signal fire_state_changed(is_firing: bool)
 signal reload_requested
 signal weapon_switch_requested
+signal crouch_requested
+signal prone_requested
+signal stand_requested
 
 var _touch_move: Vector2 = Vector2.ZERO
 var _touch_look_delta: Vector2 = Vector2.ZERO
@@ -16,6 +19,9 @@ var _fire_held: bool = false
 var _aim_held: bool = false
 var _reload_queued: bool = false
 var _switch_queued: bool = false
+var _crouch_queued: bool = false
+var _prone_queued: bool = false
+var _stand_queued: bool = false
 var _mouse_look_active: bool = false
 
 
@@ -46,6 +52,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				trigger_touch_reload()
 			elif key.keycode == KEY_Q:
 				trigger_touch_weapon_switch()
+			elif key.keycode == KEY_C:
+				trigger_touch_crouch()
+			elif key.keycode == KEY_Z:
+				trigger_touch_prone()
 
 
 func set_touch_move(direction: Vector2) -> void:
@@ -87,6 +97,21 @@ func trigger_touch_reload() -> void:
 func trigger_touch_weapon_switch() -> void:
 	_switch_queued = true
 	weapon_switch_requested.emit()
+
+
+func trigger_touch_crouch() -> void:
+	_crouch_queued = true
+	crouch_requested.emit()
+
+
+func trigger_touch_prone() -> void:
+	_prone_queued = true
+	prone_requested.emit()
+
+
+func trigger_touch_stand() -> void:
+	_stand_queued = true
+	stand_requested.emit()
 
 
 func get_move_vector() -> Vector2:
@@ -133,6 +158,24 @@ func consume_weapon_switch_pressed() -> bool:
 	return t
 
 
+func consume_crouch_pressed() -> bool:
+	var t := _crouch_queued
+	_crouch_queued = false
+	return t
+
+
+func consume_prone_pressed() -> bool:
+	var t := _prone_queued
+	_prone_queued = false
+	return t
+
+
+func consume_stand_pressed() -> bool:
+	var t := _stand_queued
+	_stand_queued = false
+	return t
+
+
 func is_jump_held() -> bool:
 	var kb_jump := Input.is_action_pressed("jump") if InputMap.has_action("jump") else Input.is_key_pressed(KEY_SPACE)
 	return _jump_held or kb_jump
@@ -160,4 +203,7 @@ func reset_inputs() -> void:
 	_aim_held = false
 	_reload_queued = false
 	_switch_queued = false
+	_crouch_queued = false
+	_prone_queued = false
+	_stand_queued = false
 	_mouse_look_active = false

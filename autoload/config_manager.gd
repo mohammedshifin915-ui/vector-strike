@@ -32,6 +32,7 @@ const DEFAULTS := {
 	"gameplay": {
 		"offline_bot_count": 12,
 	},
+	"hud_layout": {},
 }
 
 var _config := ConfigFile.new()

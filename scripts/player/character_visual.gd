@@ -16,6 +16,11 @@ var _anim_tree: AnimationTree
 var _state_machine: AnimationNodeStateMachinePlayback
 var _locomotion_blend: float = 0.0
 var _is_dead: bool = false
+var _posture: int = 0
+
+
+func set_posture(posture: int) -> void:
+	_posture = clampi(posture, 0, 2)
 
 
 func _ready() -> void:
@@ -23,7 +28,20 @@ func _ready() -> void:
 		_setup_character(model_scene)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _model_root != null and not _is_dead:
+		var target_y := 0.0
+		var target_rx := 0.0
+		if _posture == 1:
+			target_y = -0.42
+			target_rx = -0.18
+		elif _posture == 2:
+			target_y = 0.24
+			target_rx = -1.38
+		var t := clampf(12.0 * delta, 0.0, 1.0)
+		_model_root.position.y = lerpf(_model_root.position.y, target_y, t)
+		_model_root.rotation.x = lerpf(_model_root.rotation.x, target_rx, t)
+
 	if weapon_socket != null and _hand_anchor != null and not _is_dead and is_inside_tree():
 		# Follow hand bone position while keeping weapon orientation aligned to VisualRoot (-Z forward, +Y up).
 		weapon_socket.global_position = _hand_anchor.global_position

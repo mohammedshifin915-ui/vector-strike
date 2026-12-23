@@ -5,6 +5,18 @@ extends CharacterBody3D
 signal jumped
 signal landed
 signal state_updated(state: Dictionary)
+signal posture_changed(new_posture: int)
+
+enum Posture {
+	STANDING = 0,
+	CROUCHING = 1,
+	PRONE = 2,
+}
+
+const POSTURE_HEIGHT := {0: 1.8, 1: 1.15, 2: 0.78}
+const POSTURE_RADIUS := {0: 0.4, 1: 0.4, 2: 0.36}
+const POSTURE_SPEED_SCALE := {0: 1.0, 1: 0.58, 2: 0.32}
+const POSTURE_CAM_HEIGHT := {0: 1.5, 1: 1.0, 2: 0.55}
 
 @export_group("Movement")
 @export var move_speed: float = 7.5
@@ -24,6 +36,7 @@ signal state_updated(state: Dictionary)
 @onready var visual_root: CharacterVisual = get_node_or_null("VisualRoot") as CharacterVisual
 @onready var health_component: HealthComponent = get_node_or_null("HealthComponent") as HealthComponent
 @onready var weapon_controller: WeaponController = get_node_or_null("WeaponController") as WeaponController
+@onready var collision_shape: CollisionShape3D = get_node_or_null("CollisionShape3D") as CollisionShape3D
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _coyote_timer: float = 0.0
@@ -39,12 +52,16 @@ var _net_target_vel: Vector3 = Vector3.ZERO
 var _net_target_yaw: float = 0.0
 var _net_on_floor: bool = true
 var _net_is_aiming: bool = false
+var _net_posture: int = Posture.STANDING
+var current_posture: int = Posture.STANDING
 var _client_fire_cooldown: float = 0.0
 var _server_next_fire_msec: int = 0
 
 
 func _ready() -> void:
 	_net_target_pos = global_position
+	if collision_shape != null and collision_shape.shape != null:
+		collision_shape.shape = collision_shape.shape.duplicate()
 	if health_component != null:
 		health_component.owner_peer_id = peer_id
 		health_component.died.connect(_on_died)
@@ -95,8 +112,31 @@ func _physics_process(delta: float) -> void:
 
 	var move_input := InputManager.get_move_vector()
 	var jump_pressed := InputManager.consume_jump_pressed()
+	var crouch_pressed := InputManager.consume_crouch_pressed()
+	var prone_pressed := InputManager.consume_prone_pressed()
+	var stand_pressed := InputManager.consume_stand_pressed()
 	var yaw := camera_rig.get_yaw() if camera_rig != null else rotation.y
 	var is_aiming := InputManager.is_aim_held()
+
+	if stand_pressed:
+		request_posture(Posture.STANDING)
+	elif crouch_pressed:
+		if current_posture == Posture.STANDING:
+			request_posture(Posture.CROUCHING)
+		elif current_posture == Posture.CROUCHING:
+			request_posture(Posture.STANDING)
+		else:
+			request_posture(Posture.CROUCHING)
+	elif prone_pressed:
+		if current_posture == Posture.PRONE:
+			if not request_posture(Posture.STANDING):
+				request_posture(Posture.CROUCHING)
+		else:
+			request_posture(Posture.PRONE)
+
+	if jump_pressed and current_posture != Posture.STANDING:
+		jump_pressed = false
+		request_posture(Posture.STANDING)
 
 	_process_movement(delta, move_input, jump_pressed, yaw, is_aiming)
 
@@ -116,7 +156,49 @@ func _physics_process(delta: float) -> void:
 		if _net_sync_timer >= (1.0 / float(NetworkProtocol.SNAPSHOT_RATE_HZ)):
 			_net_sync_timer = 0.0
 			var vis_yaw := visual_root.rotation.y if visual_root != null else 0.0
-			rpc_sync_state.rpc(global_position, velocity, vis_yaw, is_on_floor(), is_aiming)
+			rpc_sync_state.rpc(global_position, velocity, vis_yaw, is_on_floor(), is_aiming, current_posture)
+
+
+func can_fit_posture(target: int) -> bool:
+	var h := float(POSTURE_HEIGHT.get(target, 1.8))
+	var r := float(POSTURE_RADIUS.get(target, 0.4))
+	if target >= current_posture:
+		return true
+	var world := get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return true
+	var shape := CapsuleShape3D.new()
+	shape.radius = maxf(0.2, r - 0.04)
+	shape.height = maxf(0.5, h - 0.08)
+	var params := PhysicsShapeQueryParameters3D.new()
+	params.shape = shape
+	params.collision_mask = 1
+	params.exclude = [get_rid()]
+	params.transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0.0, h * 0.5 + 0.04, 0.0))
+	return world.direct_space_state.intersect_shape(params, 1).is_empty()
+
+
+func request_posture(target: int, force: bool = false) -> bool:
+	var clamped := clampi(target, Posture.STANDING, Posture.PRONE)
+	if clamped == current_posture:
+		return true
+	if not force and not can_fit_posture(clamped):
+		return false
+	current_posture = clamped
+	var h := float(POSTURE_HEIGHT[clamped])
+	var r := float(POSTURE_RADIUS[clamped])
+	if collision_shape != null:
+		if collision_shape.shape is CapsuleShape3D:
+			var cap := collision_shape.shape as CapsuleShape3D
+			cap.height = h
+			cap.radius = r
+		collision_shape.position.y = h * 0.5
+	if camera_rig != null:
+		camera_rig.set_target_height(float(POSTURE_CAM_HEIGHT[clamped]))
+	if visual_root != null:
+		visual_root.set_posture(clamped)
+	posture_changed.emit(current_posture)
+	return true
 
 
 func is_local_controlled() -> bool:
@@ -200,22 +282,24 @@ func fire_at_target(target_pos: Vector3) -> bool:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func rpc_sync_state(pos: Vector3, vel: Vector3, vis_yaw: float, on_floor: bool, is_aiming: bool) -> void:
+func rpc_sync_state(pos: Vector3, vel: Vector3, vis_yaw: float, on_floor: bool, is_aiming: bool, posture: int = 0) -> void:
 	if not NetworkProtocol.is_valid_position(pos, 140.0) or not vel.is_finite() or not is_finite(vis_yaw):
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
 	if multiplayer.is_server() and sender_id != peer_id:
 		return
+	var valid_posture := clampi(posture, Posture.STANDING, Posture.PRONE)
 	_net_target_pos = pos
 	_net_target_vel = vel
 	_net_target_yaw = vis_yaw
 	_net_on_floor = on_floor
 	_net_is_aiming = is_aiming
+	_net_posture = valid_posture
 	if multiplayer.is_server():
 		# Relay authoritative state to other peers.
 		for other_id: int in multiplayer.get_peers():
 			if other_id != sender_id:
-				rpc_sync_state.rpc_id(other_id, pos, vel, vis_yaw, on_floor, is_aiming)
+				rpc_sync_state.rpc_id(other_id, pos, vel, vis_yaw, on_floor, is_aiming, valid_posture)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -308,6 +392,7 @@ func client_sync_respawn(pos: Vector3, yaw: float) -> void:
 		weapon_controller.reset_ammo()
 	if visual_root != null:
 		visual_root.reset_alive()
+	request_posture(Posture.STANDING, true)
 
 
 func get_sync_state() -> Dictionary:
@@ -318,6 +403,7 @@ func get_sync_state() -> Dictionary:
 		"yaw": visual_root.rotation.y if visual_root != null else rotation.y,
 		"on_floor": is_on_floor(),
 		"health": health_component.current_health if health_component != null else 100.0,
+		"posture": current_posture,
 	}
 
 
@@ -336,6 +422,7 @@ func _process_remote_interpolation(delta: float) -> void:
 	if visual_root != null:
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, _net_target_yaw, clampf(16.0 * delta, 0.0, 1.0))
 		var horiz_speed := Vector2(_net_target_vel.x, _net_target_vel.z).length()
+		visual_root.set_posture(_net_posture)
 		visual_root.update_locomotion(delta, horiz_speed, move_speed, _net_on_floor, _net_target_vel.y, _net_is_aiming)
 
 
@@ -365,7 +452,8 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 	if wish_dir.length_squared() > 0.001:
 		wish_dir = wish_dir.normalized()
 
-	var target_horiz := wish_dir * move_speed * scaled_input.length()
+	var posture_scale := float(POSTURE_SPEED_SCALE.get(current_posture, 1.0)) if not is_bot else 1.0
+	var target_horiz := wish_dir * move_speed * posture_scale * scaled_input.length()
 	var current_horiz := Vector3(velocity.x, 0.0, velocity.z)
 	var rate := acceleration if wish_dir.length_squared() > 0.001 else deceleration
 	if not grounded:

@@ -1,11 +1,15 @@
 class_name TouchHUD
 extends CanvasLayer
-## VECTOR STRIKE Android landscape HUD: touch controls, pause menu, death/respawn UI.
+## VECTOR STRIKE Android landscape HUD: icon-based military controls,
+## posture controls (Crouch/Prone/Stand), match timer/score, and custom HUD Layout Editor.
 
 const HITMARKER_SFX := preload("res://assets/audio/sfx_hitmarker.wav")
 const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
+const HudLayoutManagerScript := preload("res://scripts/ui/hud_layout_manager.gd")
 
 @onready var fps_label: Label = $Root/TopBar/FPSLabel
+@onready var match_timer_label: Label = $Root/TopBar/MatchTimerLabel
+@onready var score_label: Label = $Root/TopBar/ScoreLabel
 @onready var hp_bar: ProgressBar = $Root/TopLeftStatus/HealthBar
 @onready var hp_label: Label = $Root/TopLeftStatus/HealthLabel
 @onready var weapon_label: Label = $Root/WeaponPanel/WeaponName
@@ -22,18 +26,53 @@ const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 @onready var aim_button: Button = $Root/RightControls/AimButton
 @onready var reload_button: Button = $Root/RightControls/ReloadButton
 @onready var switch_button: Button = $Root/RightControls/SwitchButton
+@onready var crouch_button: Button = $Root/RightControls/CrouchButton
+@onready var prone_button: Button = $Root/RightControls/ProneButton
+@onready var stand_button: Button = $Root/RightControls/StandButton
 @onready var pause_button: Button = $Root/TopBar/PauseButton
 
 @onready var pause_overlay: Control = $Root/PauseOverlay
 @onready var resume_button: Button = $Root/PauseOverlay/Panel/VBox/ResumeButton
+@onready var customize_hud_button: Button = $Root/PauseOverlay/Panel/VBox/CustomizeHudButton
 @onready var restart_button: Button = $Root/PauseOverlay/Panel/VBox/RestartButton
 @onready var main_menu_button: Button = $Root/PauseOverlay/Panel/VBox/MainMenuButton
+
+@onready var hud_editor_overlay: Control = $Root/HudEditorOverlay
+@onready var editor_handles: Control = $Root/HudEditorOverlay/EditorHandles
+@onready var editor_selected_label: Label = $Root/HudEditorOverlay/EditorBar/VBox/SelectedLabel
+@onready var scale_slider: HSlider = $Root/HudEditorOverlay/EditorBar/VBox/SlidersRow/ScaleSlider
+@onready var opacity_slider: HSlider = $Root/HudEditorOverlay/EditorBar/VBox/SlidersRow/OpacitySlider
+@onready var editor_preview_button: Button = $Root/HudEditorOverlay/EditorBar/VBox/ButtonsRow/PreviewButton
+@onready var editor_reset_button: Button = $Root/HudEditorOverlay/EditorBar/VBox/ButtonsRow/ResetButton
+@onready var editor_save_button: Button = $Root/HudEditorOverlay/EditorBar/VBox/ButtonsRow/SaveButton
+@onready var editor_cancel_button: Button = $Root/HudEditorOverlay/EditorBar/VBox/ButtonsRow/CancelButton
 
 @onready var death_overlay: Control = $Root/DeathOverlay
 @onready var respawn_label: Label = $Root/DeathOverlay/Panel/VBox/RespawnLabel
 
 var _bound_player: PlayerController
 var _hitmarker_timer: float = 0.0
+var _match_elapsed: float = 0.0
+var _score: int = 0
+
+var _layout_data: Dictionary = {}
+var _pre_edit_layout: Dictionary = {}
+var _selected_control_id: String = "fire"
+var _dragging_control_id: String = ""
+var _drag_offset: Vector2 = Vector2.ZERO
+var _is_previewing: bool = false
+
+const BASE_SIZES := {
+	"joystick": Vector2(180, 180),
+	"fire": Vector2(116, 116),
+	"aim": Vector2(78, 78),
+	"reload": Vector2(78, 78),
+	"jump": Vector2(78, 78),
+	"crouch": Vector2(78, 78),
+	"prone": Vector2(78, 78),
+	"stand": Vector2(78, 78),
+	"switch": Vector2(78, 78),
+}
 
 
 func _ready() -> void:
@@ -41,6 +80,8 @@ func _ready() -> void:
 	if GameStateManager.is_dedicated_server:
 		visible = false
 		return
+
+	_apply_tactical_button_styles()
 
 	if jump_button != null:
 		jump_button.button_down.connect(func(): InputManager.set_touch_jump(true))
@@ -55,22 +96,49 @@ func _ready() -> void:
 		reload_button.pressed.connect(func(): InputManager.trigger_touch_reload())
 	if switch_button != null:
 		switch_button.pressed.connect(func(): InputManager.trigger_touch_weapon_switch())
+	if crouch_button != null:
+		crouch_button.pressed.connect(func(): InputManager.trigger_touch_crouch())
+	if prone_button != null:
+		prone_button.pressed.connect(func(): InputManager.trigger_touch_prone())
+	if stand_button != null:
+		stand_button.pressed.connect(func(): InputManager.trigger_touch_stand())
 	if pause_button != null:
 		pause_button.pressed.connect(_on_pause_pressed)
 
 	if resume_button != null:
 		resume_button.pressed.connect(_on_resume_pressed)
+	if customize_hud_button != null:
+		customize_hud_button.pressed.connect(_on_customize_hud_pressed)
 	if restart_button != null:
 		restart_button.pressed.connect(_on_restart_pressed)
 	if main_menu_button != null:
 		main_menu_button.pressed.connect(_on_main_menu_pressed)
 
+	if scale_slider != null:
+		scale_slider.value_changed.connect(_on_scale_slider_changed)
+	if opacity_slider != null:
+		opacity_slider.value_changed.connect(_on_opacity_slider_changed)
+	if editor_preview_button != null:
+		editor_preview_button.pressed.connect(_on_editor_preview_pressed)
+	if editor_reset_button != null:
+		editor_reset_button.pressed.connect(_on_editor_reset_pressed)
+	if editor_save_button != null:
+		editor_save_button.pressed.connect(_on_editor_save_pressed)
+	if editor_cancel_button != null:
+		editor_cancel_button.pressed.connect(_on_editor_cancel_pressed)
+
 	if pause_overlay != null:
 		pause_overlay.visible = false
+	if hud_editor_overlay != null:
+		hud_editor_overlay.visible = false
 	if death_overlay != null:
 		death_overlay.visible = false
 	if hitmarker != null:
 		hitmarker.visible = false
+
+	_layout_data = HudLayoutManagerScript.load_layout()
+	get_viewport().size_changed.connect(_apply_hud_layout)
+	call_deferred("_apply_hud_layout")
 
 	GameStateManager.pause_toggled.connect(_on_pause_toggled)
 	PlayerManager.player_registered.connect(_on_player_registered)
@@ -84,7 +152,58 @@ func _exit_tree() -> void:
 		GameStateManager.pause_toggled.disconnect(_on_pause_toggled)
 	if PlayerManager.player_registered.is_connected(_on_player_registered):
 		PlayerManager.player_registered.disconnect(_on_player_registered)
+	if get_viewport() != null and get_viewport().size_changed.is_connected(_apply_hud_layout):
+		get_viewport().size_changed.disconnect(_apply_hud_layout)
 	InputManager.reset_inputs()
+
+
+func _apply_tactical_button_styles() -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.08, 0.11, 0.15, 0.62)
+	normal.border_color = Color(0.55, 0.66, 0.78, 0.55)
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(18)
+
+	var pressed := StyleBoxFlat.new()
+	pressed.bg_color = Color(0.95, 0.62, 0.15, 0.78)
+	pressed.border_color = Color(1.0, 0.85, 0.45, 0.95)
+	pressed.set_border_width_all(2)
+	pressed.set_corner_radius_all(18)
+
+	var buttons := [fire_button, jump_button, aim_button, reload_button, switch_button, crouch_button, prone_button, stand_button, pause_button]
+	for b in buttons:
+		if b == null:
+			continue
+		b.add_theme_stylebox_override("normal", normal)
+		b.add_theme_stylebox_override("hover", normal)
+		b.add_theme_stylebox_override("pressed", pressed)
+
+
+func _get_control_map() -> Dictionary:
+	return {
+		"joystick": joystick,
+		"fire": fire_button,
+		"aim": aim_button,
+		"reload": reload_button,
+		"jump": jump_button,
+		"crouch": crouch_button,
+		"prone": prone_button,
+		"stand": stand_button,
+		"switch": switch_button,
+	}
+
+
+func _apply_hud_layout() -> void:
+	if get_viewport() == null:
+		return
+	var vp_size := get_viewport().get_visible_rect().size
+	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
+		return
+	var controls := _get_control_map()
+	for cid: String in HudLayoutManagerScript.CONTROL_IDS:
+		var ctrl := controls.get(cid, null) as Control
+		var entry: Dictionary = _layout_data.get(cid, {})
+		HudLayoutManagerScript.apply_to_control(ctrl, BASE_SIZES.get(cid, Vector2(78, 78)), entry, vp_size)
 
 
 func _process(delta: float) -> void:
@@ -92,6 +211,12 @@ func _process(delta: float) -> void:
 		return
 	if fps_label != null:
 		fps_label.text = "FPS %d" % Engine.get_frames_per_second()
+	if not get_tree().paused:
+		_match_elapsed += delta
+		if match_timer_label != null:
+			var mins := int(_match_elapsed) / 60
+			var secs := int(_match_elapsed) % 60
+			match_timer_label.text = "%02d:%02d" % [mins, secs]
 	if _hitmarker_timer > 0.0:
 		_hitmarker_timer -= delta
 		if _hitmarker_timer <= 0.0 and hitmarker != null:
@@ -110,6 +235,8 @@ func _bind_player(player: PlayerController) -> void:
 	if _bound_player == player:
 		return
 	_bound_player = player
+	player.posture_changed.connect(_on_posture_changed)
+	_on_posture_changed(player.current_posture)
 
 	if player.health_component != null:
 		player.health_component.health_changed.connect(_on_health_changed)
@@ -125,6 +252,15 @@ func _bind_player(player: PlayerController) -> void:
 		var w := player.weapon_controller.get_current_weapon()
 		if w != null:
 			_on_weapon_switched(w, player.weapon_controller.get_current_mag(), player.weapon_controller.get_current_reserve())
+
+
+func _on_posture_changed(new_posture: int) -> void:
+	if stand_button != null and (hud_editor_overlay == null or not hud_editor_overlay.visible):
+		stand_button.visible = new_posture != PlayerController.Posture.STANDING
+	if crouch_button != null:
+		crouch_button.modulate = Color(1.0, 0.82, 0.35, crouch_button.modulate.a) if new_posture == PlayerController.Posture.CROUCHING else Color(1, 1, 1, crouch_button.modulate.a)
+	if prone_button != null:
+		prone_button.modulate = Color(1.0, 0.82, 0.35, prone_button.modulate.a) if new_posture == PlayerController.Posture.PRONE else Color(1, 1, 1, prone_button.modulate.a)
 
 
 func _set_gameplay_controls_visible(show_controls: bool) -> void:
@@ -178,6 +314,9 @@ func _on_reload_started(_duration: float) -> void:
 
 func _on_shot_fired(hit_actor: bool) -> void:
 	if hit_actor:
+		_score += 10
+		if score_label != null:
+			score_label.text = "SCORE %d" % _score
 		if hitmarker != null:
 			hitmarker.visible = true
 			_hitmarker_timer = 0.14
@@ -193,15 +332,152 @@ func _on_pause_pressed() -> void:
 
 
 func _on_pause_toggled(is_paused: bool) -> void:
+	var editing := hud_editor_overlay != null and hud_editor_overlay.visible
 	if pause_overlay != null:
-		pause_overlay.visible = is_paused
+		pause_overlay.visible = is_paused and not editing
 	var is_dead := _bound_player != null and _bound_player.health_component != null and _bound_player.health_component.is_dead
-	_set_gameplay_controls_visible(not is_paused and not is_dead)
+	_set_gameplay_controls_visible((not is_paused or editing) and not is_dead)
 
 
 func _on_resume_pressed() -> void:
 	InputManager.reset_inputs()
 	GameStateManager.set_paused(false)
+
+
+func _on_customize_hud_pressed() -> void:
+	open_hud_editor()
+
+
+func open_hud_editor() -> void:
+	_pre_edit_layout = _layout_data.duplicate(true)
+	_is_previewing = false
+	if pause_overlay != null:
+		pause_overlay.visible = false
+	if hud_editor_overlay != null:
+		hud_editor_overlay.visible = true
+	if stand_button != null:
+		stand_button.visible = true
+	_set_gameplay_controls_visible(true)
+	_rebuild_editor_handles()
+	_select_editor_control("fire")
+
+
+func _rebuild_editor_handles() -> void:
+	if editor_handles == null:
+		return
+	for c in editor_handles.get_children():
+		c.queue_free()
+	var controls := _get_control_map()
+	for cid: String in HudLayoutManagerScript.CONTROL_IDS:
+		var ctrl := controls.get(cid, null) as Control
+		if ctrl == null:
+			continue
+		var handle := Button.new()
+		handle.name = "Handle_" + cid
+		handle.text = cid.to_upper()
+		handle.position = ctrl.position
+		handle.size = ctrl.size
+		handle.modulate = Color(0.25, 0.85, 1.0, 0.55)
+		handle.focus_mode = Control.FOCUS_NONE
+		handle.gui_input.connect(_on_handle_gui_input.bind(cid, handle))
+		editor_handles.add_child(handle)
+
+
+func _select_editor_control(cid: String) -> void:
+	_selected_control_id = cid
+	var entry: Dictionary = _layout_data.get(cid, {"scale": 1.0, "opacity": 0.85})
+	if editor_selected_label != null:
+		editor_selected_label.text = "HUD EDITOR — Drag any control. Selected: %s" % cid.to_upper()
+	if scale_slider != null:
+		scale_slider.set_value_no_signal(float(entry.get("scale", 1.0)))
+	if opacity_slider != null:
+		opacity_slider.set_value_no_signal(float(entry.get("opacity", 0.85)))
+
+
+func _on_handle_gui_input(event: InputEvent, cid: String, handle: Control) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_select_editor_control(cid)
+				_dragging_control_id = cid
+				_drag_offset = handle.size * 0.5 - mb.position
+			else:
+				_dragging_control_id = ""
+	elif event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			_select_editor_control(cid)
+			_dragging_control_id = cid
+			_drag_offset = handle.size * 0.5 - st.position
+		else:
+			_dragging_control_id = ""
+	elif (event is InputEventMouseMotion or event is InputEventScreenDrag) and _dragging_control_id == cid:
+		var vp_size := get_viewport().get_visible_rect().size
+		var global_pos: Vector2 = event.position + handle.position + _drag_offset
+		var nx := global_pos.x / maxf(1.0, vp_size.x)
+		var ny := global_pos.y / maxf(1.0, vp_size.y)
+		var entry: Dictionary = _layout_data.get(cid, {}).duplicate()
+		var norm := HudLayoutManagerScript.clamp_normalized_pos(nx, ny, handle.size, vp_size)
+		entry["nx"] = norm.x
+		entry["ny"] = norm.y
+		_layout_data[cid] = entry
+		_apply_hud_layout()
+		var ctrl := _get_control_map().get(cid, null) as Control
+		if ctrl != null:
+			handle.position = ctrl.position
+			handle.size = ctrl.size
+
+
+func _on_scale_slider_changed(val: float) -> void:
+	var entry: Dictionary = _layout_data.get(_selected_control_id, {}).duplicate()
+	entry["scale"] = val
+	_layout_data[_selected_control_id] = entry
+	_apply_hud_layout()
+	_rebuild_editor_handles()
+
+
+func _on_opacity_slider_changed(val: float) -> void:
+	var entry: Dictionary = _layout_data.get(_selected_control_id, {}).duplicate()
+	entry["opacity"] = val
+	_layout_data[_selected_control_id] = entry
+	_apply_hud_layout()
+
+
+func _on_editor_preview_pressed() -> void:
+	_is_previewing = not _is_previewing
+	if editor_handles != null:
+		editor_handles.visible = not _is_previewing
+	if editor_preview_button != null:
+		editor_preview_button.text = "EDIT" if _is_previewing else "PREVIEW"
+
+
+func _on_editor_reset_pressed() -> void:
+	_layout_data = HudLayoutManagerScript.reset_layout()
+	_apply_hud_layout()
+	_rebuild_editor_handles()
+	_select_editor_control(_selected_control_id)
+
+
+func _on_editor_save_pressed() -> void:
+	HudLayoutManagerScript.save_layout(_layout_data)
+	_close_hud_editor()
+
+
+func _on_editor_cancel_pressed() -> void:
+	_layout_data = _pre_edit_layout.duplicate(true)
+	_apply_hud_layout()
+	_close_hud_editor()
+
+
+func _close_hud_editor() -> void:
+	_dragging_control_id = ""
+	if hud_editor_overlay != null:
+		hud_editor_overlay.visible = false
+	if pause_overlay != null:
+		pause_overlay.visible = true
+	if _bound_player != null:
+		_on_posture_changed(_bound_player.current_posture)
 
 
 func _on_restart_pressed() -> void:
