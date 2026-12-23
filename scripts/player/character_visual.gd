@@ -1,8 +1,14 @@
 class_name CharacterVisual
 extends Node3D
-## Drives the rigged humanoid Skeleton3D, AnimationTree, and RightHand weapon socket.
+## Drives the rigged humanoid Skeleton3D, layered upper/lower-body AnimationTree,
+## procedural Crouch/Prone bone poses, and RightHand weapon socket.
 
 const COMBAT_ANIMS_PATH := "res://assets/animations/humanoid_combat_anims.res"
+const UPPER_BODY_BONES := [
+	"Spine", "Chest", "UpperChest", "Neck", "Head",
+	"LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+	"RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
+]
 
 @export var model_scene: PackedScene
 @export var move_blend_speed: float = 10.0
@@ -14,13 +20,15 @@ var _skeleton: Skeleton3D
 var _anim_player: AnimationPlayer
 var _anim_tree: AnimationTree
 var _state_machine: AnimationNodeStateMachinePlayback
+
 var _locomotion_blend: float = 0.0
+var _aim_blend: float = 0.0
 var _is_dead: bool = false
 var _posture: int = 0
+var _crouch_weight: float = 0.0
+var _prone_weight: float = 0.0
 
-
-func set_posture(posture: int) -> void:
-	_posture = clampi(posture, 0, 2)
+var _bone_indices: Dictionary = {}
 
 
 func _ready() -> void:
@@ -28,22 +36,23 @@ func _ready() -> void:
 		_setup_character(model_scene)
 
 
+func set_posture(posture: int) -> void:
+	_posture = clampi(posture, 0, 2)
+
+
 func _process(delta: float) -> void:
+	var target_crouch := 1.0 if _posture == 1 else 0.0
+	var target_prone := 1.0 if _posture == 2 else 0.0
+	var t := clampf(12.0 * delta, 0.0, 1.0)
+	_crouch_weight = lerpf(_crouch_weight, target_crouch, t)
+	_prone_weight = lerpf(_prone_weight, target_prone, t)
+
 	if _model_root != null and not _is_dead:
-		var target_y := 0.0
-		var target_rx := 0.0
-		if _posture == 1:
-			target_y = -0.42
-			target_rx = -0.18
-		elif _posture == 2:
-			target_y = 0.24
-			target_rx = -1.38
-		var t := clampf(12.0 * delta, 0.0, 1.0)
-		_model_root.position.y = lerpf(_model_root.position.y, target_y, t)
-		_model_root.rotation.x = lerpf(_model_root.rotation.x, target_rx, t)
+		# Prone: model_root has rotation.y = PI (GLB faces +Z), so +1.46 rad around local X tilts face-DOWN.
+		_model_root.position.y = lerpf(0.0, 0.22, _prone_weight)
+		_model_root.rotation.x = lerpf(0.0, 1.46, _prone_weight)
 
 	if weapon_socket != null and _hand_anchor != null and not _is_dead and is_inside_tree():
-		# Follow hand bone position while keeping weapon orientation aligned to VisualRoot (-Z forward, +Y up).
 		weapon_socket.global_position = _hand_anchor.global_position
 		weapon_socket.rotation = Vector3.ZERO
 
@@ -57,6 +66,7 @@ func _setup_character(scene: PackedScene) -> void:
 	add_child(_model_root)
 
 	_skeleton = _find_type(_model_root, "Skeleton3D") as Skeleton3D
+	_cache_bone_indices()
 	_anim_player = _find_type(_model_root, "AnimationPlayer") as AnimationPlayer
 	if _anim_player == null:
 		_anim_player = AnimationPlayer.new()
@@ -70,6 +80,17 @@ func _setup_character(scene: PackedScene) -> void:
 
 	_setup_weapon_socket()
 	_setup_animation_tree()
+
+
+func _cache_bone_indices() -> void:
+	_bone_indices.clear()
+	if _skeleton == null:
+		return
+	for bname: String in ["Hips", "Spine", "Chest", "Head", "LeftUpperArm", "RightUpperArm",
+			"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]:
+		var idx := _skeleton.find_bone(bname)
+		if idx != -1:
+			_bone_indices[bname] = idx
 
 
 func _setup_weapon_socket() -> void:
@@ -99,7 +120,6 @@ func _setup_animation_tree() -> void:
 	_anim_tree.anim_player = _anim_tree.get_path_to(_anim_player)
 
 	var sm := AnimationNodeStateMachine.new()
-
 	var loco_bs := AnimationNodeBlendSpace1D.new()
 	loco_bs.min_space = 0.0
 	loco_bs.max_space = 1.0
@@ -112,28 +132,101 @@ func _setup_animation_tree() -> void:
 	_add_anim_node(sm, "JumpStart", "Jump_Start")
 	_add_anim_node(sm, "Fall", "Jump")
 	_add_anim_node(sm, "Land", "Jump_Land")
-	_add_anim_node(sm, "Aim", "Pistol_Aim_Neutral")
-	_add_anim_node(sm, "Shoot", "Pistol_Shoot")
-	_add_anim_node(sm, "Reload", "Pistol_Reload")
 	_add_anim_node(sm, "Death", "Death01")
 
-	sm.add_transition("Start", "Locomotion", _auto_xfade(0.1))
-	sm.add_transition("Locomotion", "JumpStart", _xfade(0.08))
-	sm.add_transition("JumpStart", "Fall", _auto_xfade(0.1))
-	sm.add_transition("Fall", "Land", _xfade(0.08))
-	sm.add_transition("Land", "Locomotion", _auto_xfade(0.15))
-	sm.add_transition("Locomotion", "Aim", _xfade(0.12))
-	sm.add_transition("Aim", "Locomotion", _xfade(0.15))
-	sm.add_transition("Aim", "Shoot", _xfade(0.05))
-	sm.add_transition("Shoot", "Aim", _auto_xfade(0.08))
-	sm.add_transition("Locomotion", "Shoot", _xfade(0.05))
-	sm.add_transition("Shoot", "Locomotion", _auto_xfade(0.12))
-	sm.add_transition("Locomotion", "Reload", _xfade(0.1))
-	sm.add_transition("Reload", "Locomotion", _auto_xfade(0.15))
+	sm.add_transition("Start", "Locomotion", _auto_xfade(0.08))
+	sm.add_transition("Locomotion", "JumpStart", _xfade(0.06))
+	sm.add_transition("JumpStart", "Fall", _auto_xfade(0.08))
+	sm.add_transition("Fall", "Land", _xfade(0.06))
+	sm.add_transition("Land", "Locomotion", _xfade(0.08))
+	sm.add_transition("Locomotion", "Death", _xfade(0.1))
 
-	_anim_tree.tree_root = sm
+	var bt := AnimationNodeBlendTree.new()
+	bt.add_node("BaseSM", sm, Vector2(-420, 0))
+
+	var aim_anim := AnimationNodeAnimation.new()
+	aim_anim.animation = "Pistol_Aim_Neutral" if _anim_player.has_animation("Pistol_Aim_Neutral") else "Idle"
+	bt.add_node("AimAnim", aim_anim, Vector2(-420, 180))
+
+	var aim_blend := AnimationNodeBlend2.new()
+	aim_blend.filter_enabled = true
+	_apply_upper_body_filter(aim_blend)
+	bt.add_node("AimBlend", aim_blend, Vector2(-180, 60))
+
+	var shoot_anim := AnimationNodeAnimation.new()
+	shoot_anim.animation = "Pistol_Shoot" if _anim_player.has_animation("Pistol_Shoot") else "Idle"
+	bt.add_node("ShootAnim", shoot_anim, Vector2(-180, 240))
+
+	var shoot_oneshot := AnimationNodeOneShot.new()
+	shoot_oneshot.fadein_time = 0.04
+	shoot_oneshot.fadeout_time = 0.12
+	shoot_oneshot.filter_enabled = true
+	_apply_upper_body_filter(shoot_oneshot)
+	bt.add_node("ShootOneShot", shoot_oneshot, Vector2(60, 100))
+
+	var reload_anim := AnimationNodeAnimation.new()
+	reload_anim.animation = "Pistol_Reload" if _anim_player.has_animation("Pistol_Reload") else "Idle"
+	bt.add_node("ReloadAnim", reload_anim, Vector2(60, 280))
+
+	var reload_oneshot := AnimationNodeOneShot.new()
+	reload_oneshot.fadein_time = 0.08
+	reload_oneshot.fadeout_time = 0.15
+	reload_oneshot.filter_enabled = true
+	_apply_upper_body_filter(reload_oneshot)
+	bt.add_node("ReloadOneShot", reload_oneshot, Vector2(300, 100))
+
+	bt.connect_node("AimBlend", 0, "BaseSM")
+	bt.connect_node("AimBlend", 1, "AimAnim")
+	bt.connect_node("ShootOneShot", 0, "AimBlend")
+	bt.connect_node("ShootOneShot", 1, "ShootAnim")
+	bt.connect_node("ReloadOneShot", 0, "ShootOneShot")
+	bt.connect_node("ReloadOneShot", 1, "ReloadAnim")
+	bt.connect_node("output", 0, "ReloadOneShot")
+
+	_anim_tree.tree_root = bt
 	_anim_tree.active = true
-	_state_machine = _anim_tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	_anim_tree.mixer_applied.connect(_apply_posture_to_skeleton)
+	_state_machine = _anim_tree.get("parameters/BaseSM/playback") as AnimationNodeStateMachinePlayback
+
+
+func _apply_upper_body_filter(node: AnimationNode) -> void:
+	if _skeleton == null or _model_root == null:
+		return
+	var skel_path := String(_model_root.get_path_to(_skeleton))
+	for bname: String in UPPER_BODY_BONES:
+		node.set_filter_path(NodePath("%s:%s" % [skel_path, bname]), true)
+
+
+func _apply_posture_to_skeleton() -> void:
+	if _skeleton == null or _is_dead:
+		return
+	if _crouch_weight > 0.01:
+		var cw := _crouch_weight
+		if _bone_indices.has("Hips"):
+			var hi: int = _bone_indices["Hips"]
+			var hpos := _skeleton.get_bone_pose_position(hi)
+			hpos.y -= 0.36 * cw
+			_skeleton.set_bone_pose_position(hi, hpos)
+		_rotate_bone_x("Spine", -0.22 * cw)
+		_rotate_bone_x("LeftUpperLeg", -0.85 * cw)
+		_rotate_bone_x("RightUpperLeg", -0.85 * cw)
+		_rotate_bone_x("LeftLowerLeg", 1.45 * cw)
+		_rotate_bone_x("RightLowerLeg", 1.45 * cw)
+		_rotate_bone_x("LeftFoot", -0.60 * cw)
+		_rotate_bone_x("RightFoot", -0.60 * cw)
+	if _prone_weight > 0.01:
+		var pw := _prone_weight
+		_rotate_bone_x("Head", -0.70 * pw)
+		_rotate_bone_x("LeftUpperArm", -0.50 * pw)
+		_rotate_bone_x("RightUpperArm", -0.50 * pw)
+
+
+func _rotate_bone_x(bname: String, angle: float) -> void:
+	if not _bone_indices.has(bname):
+		return
+	var idx: int = _bone_indices[bname]
+	var q := _skeleton.get_bone_pose_rotation(idx)
+	_skeleton.set_bone_pose_rotation(idx, q * Quaternion(Vector3.RIGHT, angle))
 
 
 func update_locomotion(delta: float, horiz_speed: float, max_speed: float, on_floor: bool, vertical_vel: float, is_aiming: bool) -> void:
@@ -142,7 +235,10 @@ func update_locomotion(delta: float, horiz_speed: float, max_speed: float, on_fl
 
 	var target_blend := clampf(horiz_speed / maxf(0.1, max_speed), 0.0, 1.0)
 	_locomotion_blend = lerpf(_locomotion_blend, target_blend, clampf(move_blend_speed * delta, 0.0, 1.0))
-	_anim_tree.set("parameters/Locomotion/blend_position", _locomotion_blend)
+	_anim_tree.set("parameters/BaseSM/Locomotion/blend_position", _locomotion_blend)
+
+	_aim_blend = lerpf(_aim_blend, 1.0 if is_aiming else 0.0, clampf(12.0 * delta, 0.0, 1.0))
+	_anim_tree.set("parameters/AimBlend/blend_amount", _aim_blend)
 
 	var current := _state_machine.get_current_node()
 	if not on_floor:
@@ -152,23 +248,25 @@ func update_locomotion(delta: float, horiz_speed: float, max_speed: float, on_fl
 			_state_machine.travel("Fall")
 	else:
 		if current == "Fall" or current == "JumpStart":
-			_state_machine.travel("Land")
-		elif current in ["Locomotion", "Aim"]:
-			if is_aiming and horiz_speed < 1.0:
-				if current != "Aim":
-					_state_machine.travel("Aim")
-			elif current != "Locomotion":
+			if horiz_speed > 0.6:
 				_state_machine.travel("Locomotion")
+			else:
+				_state_machine.travel("Land")
+		elif current == "Land":
+			if horiz_speed > 0.6 or not _state_machine.is_playing():
+				_state_machine.travel("Locomotion")
+		elif current != "Locomotion":
+			_state_machine.travel("Locomotion")
 
 
 func play_shoot() -> void:
-	if _state_machine != null and not _is_dead:
-		_state_machine.travel("Shoot")
+	if _anim_tree != null and not _is_dead:
+		_anim_tree.set("parameters/ShootOneShot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func play_reload() -> void:
-	if _state_machine != null and not _is_dead:
-		_state_machine.travel("Reload")
+	if _anim_tree != null and not _is_dead:
+		_anim_tree.set("parameters/ReloadOneShot/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 func play_death() -> void:
@@ -179,10 +277,14 @@ func play_death() -> void:
 
 func reset_alive() -> void:
 	_is_dead = false
+	_posture = 0
+	_crouch_weight = 0.0
+	_prone_weight = 0.0
 	visible = true
 	if _model_root != null:
 		_model_root.visible = true
 		_model_root.position = Vector3.ZERO
+		_model_root.rotation.x = 0.0
 	if _state_machine != null:
 		_state_machine.start("Locomotion")
 

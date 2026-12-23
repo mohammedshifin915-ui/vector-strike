@@ -54,6 +54,8 @@ var _bound_player: PlayerController
 var _hitmarker_timer: float = 0.0
 var _match_elapsed: float = 0.0
 var _score: int = 0
+var _fire_touch_index: int = -1
+var _fire_last_pos: Vector2 = Vector2.ZERO
 
 var _layout_data: Dictionary = {}
 var _pre_edit_layout: Dictionary = {}
@@ -87,8 +89,15 @@ func _ready() -> void:
 		jump_button.button_down.connect(func(): InputManager.set_touch_jump(true))
 		jump_button.button_up.connect(func(): InputManager.set_touch_jump(false))
 	if fire_button != null:
-		fire_button.button_down.connect(func(): InputManager.set_touch_fire(true))
-		fire_button.button_up.connect(func(): InputManager.set_touch_fire(false))
+		fire_button.gui_input.connect(_on_fire_button_gui_input)
+		fire_button.button_down.connect(func():
+			if _fire_touch_index == -1:
+				InputManager.set_touch_fire(true)
+		)
+		fire_button.button_up.connect(func():
+			if _fire_touch_index == -1:
+				InputManager.set_touch_fire(false)
+		)
 	if aim_button != null:
 		aim_button.button_down.connect(func(): InputManager.set_touch_aim(true))
 		aim_button.button_up.connect(func(): InputManager.set_touch_aim(false))
@@ -155,6 +164,27 @@ func _exit_tree() -> void:
 	if get_viewport() != null and get_viewport().size_changed.is_connected(_apply_hud_layout):
 		get_viewport().size_changed.disconnect(_apply_hud_layout)
 	InputManager.reset_inputs()
+
+
+func _on_fire_button_gui_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed and _fire_touch_index == -1:
+			_fire_touch_index = touch.index
+			_fire_last_pos = touch.position
+			InputManager.set_touch_fire(true)
+			fire_button.accept_event()
+		elif not touch.pressed and touch.index == _fire_touch_index:
+			_fire_touch_index = -1
+			InputManager.set_touch_fire(false)
+			fire_button.accept_event()
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		if drag.index == _fire_touch_index:
+			var delta := drag.position - _fire_last_pos
+			_fire_last_pos = drag.position
+			InputManager.add_touch_look_delta(delta)
+			fire_button.accept_event()
 
 
 func _apply_tactical_button_styles() -> void:
@@ -283,6 +313,7 @@ func _on_health_changed(current: float, maximum: float) -> void:
 
 
 func _on_player_died(_victim_id: int, _attacker_id: int) -> void:
+	_fire_touch_index = -1
 	InputManager.reset_inputs()
 	_set_gameplay_controls_visible(false)
 	if death_overlay != null:
