@@ -45,6 +45,7 @@ func _test_map_select_ui_and_menu_flow() -> void:
 	add_child(mm)
 	await get_tree().process_frame
 	_assert(mm.MAP_SELECT_SCENE == "res://scenes/ui/map_select_menu.tscn", "MainMenu targets map_select_menu.tscn")
+	_assert(mm.play_button != null and mm.play_button.text == "PLAY", "MainMenu PlayButton text is 'PLAY' (got '%s')" % (mm.play_button.text if mm.play_button != null else ""))
 	mm.queue_free()
 
 	var ms_scene := ResourceLoader.load("res://scenes/ui/map_select_menu.tscn") as PackedScene
@@ -72,7 +73,12 @@ func _test_offline_both_maps_spawn() -> void:
 		await get_tree().physics_frame
 		await get_tree().process_frame
 		_assert(map.map_id == mid, "Loaded map_id matches %s" % mid)
-		_assert(PlayerManager.get_local_player() != null, "Local player spawns on %s" % mid)
+		var local_p := PlayerManager.get_local_player()
+		_assert(local_p != null, "Local player spawns on %s" % mid)
+		var hud := map.get_node_or_null("TouchHUD") as TouchHUD
+		_assert(hud != null and hud.visible, "TouchHUD is present and visible on %s" % mid)
+		_assert(hud._bound_player == local_p, "TouchHUD bound to local player on %s" % mid)
+		_assert(hud.joystick != null and hud.fire_button != null and hud.medkit_button != null and hud.reticle != null and hud.hp_bar != null, "All primary HUD controls initialized on %s" % mid)
 		var bot_count := 0
 		for p in PlayerManager.get_all_players():
 			if p is PlayerController and (p as PlayerController).is_bot:

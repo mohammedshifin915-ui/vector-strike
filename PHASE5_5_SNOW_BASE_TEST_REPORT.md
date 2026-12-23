@@ -22,7 +22,7 @@
 - `res://tests/phase5_4_polish_test.tscn`: `EXIT=0`
 - `res://tests/phase5_5_medkit_green_test.tscn`: `EXIT=0`
 - `res://tests/phase5_5_snow_base_test.tscn`: `EXIT=0`
-- `res://tests/phase5_5_map_selection_test.tscn`: `passed=23 failed=0` (`EXIT=0`) — Map Selection UI, `DUSTYARD` & `SNOW BASE` offline spawning, unknown map ID rejection, and LAN host map authority.
+- `res://tests/phase5_5_map_selection_test.tscn`: `passed=30 failed=0` (`EXIT=0`) — Main Menu `"PLAY"` label, `TouchHUD` visibility & binding on both `DUSTYARD` and `SNOW BASE`, offline spawning, unknown map ID rejection, and LAN host map authority.
 - `res://tests/lifecycle_stress_test.tscn`: `EXIT=0`
 - 3-process ENet multiplayer (`mp_peer_driver.tscn`): `[MPServer] PASS`, `[MPClient1] PASS`, `[MPClient2] PASS`
 

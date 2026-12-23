@@ -48,7 +48,7 @@ horizontal_alignment = 1
 [node name="PlayButton" type="Button" parent="CenterBox"]
 custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
-text = "PLAY DUSTYARD (OFFLINE)"
+text = "PLAY"
 
 [node name="LobbyButton" type="Button" parent="CenterBox"]
 custom_minimum_size = Vector2(0, 48)

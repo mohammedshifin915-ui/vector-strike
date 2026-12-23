@@ -37,6 +37,9 @@ func _ready() -> void:
 	var nav := map_root.get_node("NavigationRegion3D") as NavigationRegion3D
 	nav.bake_navigation_mesh(false)
 	await get_tree().process_frame
+	var hud_node := map_root.get_node_or_null("TouchHUD") as CanvasLayer
+	if hud_node != null:
+		hud_node.visible = true
 	var packed := PackedScene.new()
 	var err := packed.pack(map_root)
 	map_root.queue_free()

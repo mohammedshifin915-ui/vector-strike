@@ -1738,8 +1738,4 @@ script = ExtResource("14_2brlo")
 [node name="GraphicsSettings" type="Node" parent="." unique_id=66757465]
 script = ExtResource("15_t30g7")
 
-[node name="TouchHUD" type="CanvasLayer" parent="." unique_id=889044875 instance=ExtResource("16_ycjcf")]
-process_mode = 3
-layer = 10
-visible = false
-script = ExtResource("17_7a0g2")
+[node name="TouchHUD" parent="." instance=ExtResource("16_ycjcf")]

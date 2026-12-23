@@ -98,6 +98,7 @@ func _ready() -> void:
 	if GameStateManager.is_dedicated_server:
 		visible = false
 		return
+	visible = true
 
 	_apply_tactical_button_styles()
 
