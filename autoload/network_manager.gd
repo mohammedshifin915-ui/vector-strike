@@ -14,6 +14,7 @@ signal room_updated(room_info: Dictionary, players: Dictionary)
 signal match_started(scene_path: String)
 signal peer_joined(peer_id: int)
 signal peer_left(peer_id: int)
+signal room_start_blocked(reason: String)
 
 const DUSTYARD_SCENE := "res://scenes/maps/dustyard/dustyard.tscn"
 const LOBBY_SCENE := "res://scenes/ui/lobby_menu.tscn"
@@ -27,6 +28,7 @@ var room_info: Dictionary = {
 	"server_name": "VECTOR STRIKE ARENA",
 	"room_id": "",
 	"host_ip": "127.0.0.1",
+	"lan_ip": "127.0.0.1",
 	"port": NetworkProtocol.DEFAULT_PORT,
 	"max_players": 2,
 	"in_match": false,
@@ -95,10 +97,16 @@ func host_room(
 	if clean_sname.is_empty():
 		clean_sname = "VECTOR STRIKE ARENA"
 
+	var lan_ip := get_local_lan_ip()
+	var resolved_host_ip := public_address.strip_edges()
+	if (resolved_host_ip.is_empty() or resolved_host_ip == "127.0.0.1") and not GameStateManager.is_dedicated_server:
+		resolved_host_ip = lan_ip
+
 	room_info = {
 		"server_name": clean_sname,
 		"room_id": resolved_id,
-		"host_ip": public_address.strip_edges(),
+		"host_ip": resolved_host_ip,
+		"lan_ip": lan_ip,
 		"port": port,
 		"max_players": clamped_cap,
 		"in_match": false,
@@ -122,14 +130,21 @@ func join_room(host_ip: String, port: int = NetworkProtocol.DEFAULT_PORT, room_i
 	last_error = ""
 	_last_host = host_ip.strip_edges()
 	if _last_host.is_empty():
-		_set_error("Server address cannot be empty.")
+		_set_error("Server IP address cannot be empty.")
+		return ERR_INVALID_PARAMETER
+	if _last_host.contains(" "):
+		_set_error("Server IP address cannot contain spaces.")
 		return ERR_INVALID_PARAMETER
 	if port < 1 or port > 65535:
-		_set_error("Invalid UDP port: %d." % port)
+		_set_error("UDP port must be between 1 and 65535 (got %d)." % port)
+		return ERR_INVALID_PARAMETER
+	var clean_room := room_id.strip_edges()
+	if clean_room.contains(" "):
+		_set_error("Room ID cannot contain spaces.")
 		return ERR_INVALID_PARAMETER
 
 	_last_port = port
-	_expected_room_id = room_id.strip_edges()
+	_expected_room_id = clean_room.substr(0, 24)
 
 	_peer = ENetMultiplayerPeer.new()
 	var err := _peer.create_client(_last_host, _last_port)
@@ -180,13 +195,45 @@ func set_local_ready(ready: bool) -> void:
 		server_set_ready.rpc_id(1, ready)
 
 
-func host_start_match() -> void:
+func are_all_players_ready() -> bool:
+	if room_players.is_empty():
+		return false
+	for pid: int in room_players.keys():
+		var p: Dictionary = room_players[pid]
+		if not bool(p.get("ready", false)):
+			return false
+	return true
+
+
+func get_local_lan_ip() -> String:
+	var fallback_ipv4 := ""
+	for addr: String in IP.get_local_addresses():
+		if addr.is_empty() or addr == "127.0.0.1" or addr == "::1":
+			continue
+		if addr.contains(":"):
+			continue
+		if addr.begins_with("169.254."):
+			continue
+		if addr.begins_with("192.168.") or addr.begins_with("10.") or addr.begins_with("172."):
+			return addr
+		if fallback_ipv4.is_empty():
+			fallback_ipv4 = addr
+	return fallback_ipv4 if not fallback_ipv4.is_empty() else "127.0.0.1"
+
+
+func host_start_match(force: bool = false) -> bool:
 	if not is_online_match() or not multiplayer.is_server():
-		return
+		return false
+	if not force and not GameStateManager.is_dedicated_server and not are_all_players_ready():
+		var msg := "Cannot start: all connected players must be READY."
+		last_error = msg
+		room_start_blocked.emit(msg)
+		return false
 	room_info["in_match"] = true
 	_broadcast_room_state()
 	_log_server("match_start", {"room_id": room_info.get("room_id", ""), "players": room_players.size()})
 	client_start_match.rpc(DUSTYARD_SCENE)
+	return true
 
 
 func host_restart_match() -> void:

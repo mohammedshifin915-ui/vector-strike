@@ -27,29 +27,60 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -310.0
-offset_top = -220.0
-offset_right = 310.0
-offset_bottom = 220.0
+offset_left = -350.0
+offset_top = -250.0
+offset_right = 350.0
+offset_bottom = 250.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="VBox" type="VBoxContainer" parent="RootPanel"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
 [node name="Title" type="Label" parent="RootPanel/VBox"]
 layout_mode = 2
-text = "VECTOR STRIKE — ONLINE LOBBY"
+text = "VECTOR STRIKE — ONLINE & LAN LOBBY"
 horizontal_alignment = 1
 
 [node name="StatusLabel" type="Label" parent="RootPanel/VBox"]
 layout_mode = 2
 text = "Status: Disconnected"
 
-[node name="RoomInfoLabel" type="Label" parent="RootPanel/VBox"]
+[node name="RoomBannerRow" type="HBoxContainer" parent="RootPanel/VBox"]
 layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RoomInfoLabel" type="Label" parent="RootPanel/VBox/RoomBannerRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 text = "Room: Not connected"
+
+[node name="CopyRoomIdButton" type="Button" parent="RootPanel/VBox/RoomBannerRow"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+disabled = true
+text = "COPY ID"
+
+[node name="GuideLabel" type="Label" parent="RootPanel/VBox"]
+modulate = Color(0.75, 0.82, 0.9, 1)
+layout_mode = 2
+text = "LAN: Host taps CREATE ROOM, then shares LAN IP + Port 7777 + Room ID."
+autowrap_mode = 2
+
+[node name="NameRow" type="HBoxContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PlayerNameLabel" type="Label" parent="RootPanel/VBox/NameRow"]
+layout_mode = 2
+text = "Player Name:"
+
+[node name="PlayerNameInput" type="LineEdit" parent="RootPanel/VBox/NameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+max_length = 24
+placeholder_text = "Enter your callsign"
 
 [node name="HostRow" type="HBoxContainer" parent="RootPanel/VBox"]
 layout_mode = 2
@@ -80,7 +111,7 @@ text = "7777"
 placeholder_text = "Port"
 
 [node name="RoomCodeInput" type="LineEdit" parent="RootPanel/VBox/JoinRow"]
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
 placeholder_text = "Room ID"
 
@@ -89,7 +120,7 @@ layout_mode = 2
 text = "JOIN ROOM"
 
 [node name="PlayerList" type="ItemList" parent="RootPanel/VBox"]
-custom_minimum_size = Vector2(0, 140)
+custom_minimum_size = Vector2(0, 120)
 layout_mode = 2
 size_flags_vertical = 3
 
@@ -110,6 +141,6 @@ size_flags_horizontal = 3
 text = "START MATCH"
 
 [node name="BackButton" type="Button" parent="RootPanel/VBox/ActionRow"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(110, 44)
 layout_mode = 2
-text = "BACK"
+text = "MAIN MENU"

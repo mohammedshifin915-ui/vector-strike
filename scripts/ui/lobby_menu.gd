@@ -1,10 +1,13 @@
 extends Control
-## Online Multiplayer Lobby UI for creating, joining, readying, and starting rooms.
+## Online & LAN Multiplayer Lobby UI for creating, joining, readying, and starting rooms.
 
 const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 
 @onready var status_label: Label = $RootPanel/VBox/StatusLabel
-@onready var room_id_label: Label = $RootPanel/VBox/RoomInfoLabel
+@onready var room_id_label: Label = $RootPanel/VBox/RoomBannerRow/RoomInfoLabel
+@onready var copy_room_id_button: Button = $RootPanel/VBox/RoomBannerRow/CopyRoomIdButton
+@onready var guide_label: Label = $RootPanel/VBox/GuideLabel
+@onready var player_name_input: LineEdit = $RootPanel/VBox/NameRow/PlayerNameInput
 @onready var host_ip_input: LineEdit = $RootPanel/VBox/JoinRow/HostInput
 @onready var port_input: LineEdit = $RootPanel/VBox/JoinRow/PortInput
 @onready var room_code_input: LineEdit = $RootPanel/VBox/JoinRow/RoomCodeInput
@@ -27,10 +30,16 @@ func _ready() -> void:
 		capacity_option.add_item("8 Players", 8)
 		capacity_option.select(0)
 
+	if player_name_input != null:
+		player_name_input.text = str(PlayerManager.local_profile.get("display_name", "Guest Pilot"))
+		player_name_input.text_changed.connect(_on_player_name_changed)
+
 	if create_button != null:
 		create_button.pressed.connect(_on_create_pressed)
 	if join_button != null:
 		join_button.pressed.connect(_on_join_pressed)
+	if copy_room_id_button != null:
+		copy_room_id_button.pressed.connect(_on_copy_room_id_pressed)
 	if ready_button != null:
 		ready_button.pressed.connect(_on_ready_pressed)
 	if start_button != null:
@@ -40,6 +49,8 @@ func _ready() -> void:
 
 	NetworkManager.connection_state_changed.connect(_on_connection_state_changed)
 	NetworkManager.room_updated.connect(_on_room_updated)
+	if NetworkManager.has_signal("room_start_blocked"):
+		NetworkManager.room_start_blocked.connect(_on_room_start_blocked)
 	_refresh_ui()
 
 
@@ -48,26 +59,87 @@ func _exit_tree() -> void:
 		NetworkManager.connection_state_changed.disconnect(_on_connection_state_changed)
 	if NetworkManager.room_updated.is_connected(_on_room_updated):
 		NetworkManager.room_updated.disconnect(_on_room_updated)
+	if NetworkManager.has_signal("room_start_blocked") and NetworkManager.room_start_blocked.is_connected(_on_room_start_blocked):
+		NetworkManager.room_start_blocked.disconnect(_on_room_start_blocked)
+
+
+func _on_player_name_changed(new_text: String) -> void:
+	var clean := new_text.strip_edges().substr(0, 24)
+	if clean.is_empty():
+		clean = "Guest Pilot"
+	PlayerManager.set_local_profile({"display_name": clean})
+
+
+func _sync_local_name_before_connect() -> void:
+	if player_name_input == null:
+		return
+	var clean := player_name_input.text.strip_edges().substr(0, 24)
+	if clean.is_empty():
+		clean = "Guest Pilot"
+		player_name_input.text = clean
+	PlayerManager.set_local_profile({"display_name": clean})
+
+
+func _parse_port_input() -> int:
+	if port_input == null:
+		return NetworkProtocol.DEFAULT_PORT
+	var raw := port_input.text.strip_edges()
+	if not raw.is_valid_int():
+		return -1
+	return int(raw)
+
+
+func _show_validation_error(msg: String) -> void:
+	if status_label != null:
+		status_label.text = "Status: %s" % msg
+		status_label.modulate = Color(1.0, 0.42, 0.38)
 
 
 func _on_create_pressed() -> void:
+	_sync_local_name_before_connect()
 	var cap := 2
 	if capacity_option != null and capacity_option.selected >= 0:
 		cap = capacity_option.get_item_id(capacity_option.selected)
-	var port := int(port_input.text) if port_input != null and port_input.text.is_valid_int() else NetworkProtocol.DEFAULT_PORT
+	var port := _parse_port_input()
+	if port < 1 or port > 65535:
+		_show_validation_error("UDP port must be between 1 and 65535.")
+		return
 	var code := room_code_input.text.strip_edges() if room_code_input != null else ""
+	if code.contains(" "):
+		_show_validation_error("Room ID cannot contain spaces.")
+		return
 	_is_ready = true
-	NetworkManager.host_room(port, cap, code)
+	var err := NetworkManager.host_room(port, cap, code)
+	if err == OK and room_code_input != null:
+		room_code_input.text = str(NetworkManager.room_info.get("room_id", ""))
 
 
 func _on_join_pressed() -> void:
-	var host := host_ip_input.text.strip_edges() if host_ip_input != null else "127.0.0.1"
+	_sync_local_name_before_connect()
+	var host := host_ip_input.text.strip_edges() if host_ip_input != null else ""
 	if host.is_empty():
-		host = "127.0.0.1"
-	var port := int(port_input.text) if port_input != null and port_input.text.is_valid_int() else NetworkProtocol.DEFAULT_PORT
+		_show_validation_error("Enter the host's LAN IP or server address.")
+		return
+	var port := _parse_port_input()
+	if port < 1 or port > 65535:
+		_show_validation_error("UDP port must be between 1 and 65535.")
+		return
 	var code := room_code_input.text.strip_edges() if room_code_input != null else ""
+	if code.contains(" "):
+		_show_validation_error("Room ID cannot contain spaces.")
+		return
 	_is_ready = false
 	NetworkManager.join_room(host, port, code)
+
+
+func _on_copy_room_id_pressed() -> void:
+	var rid := str(NetworkManager.room_info.get("room_id", ""))
+	if rid.is_empty():
+		return
+	DisplayServer.clipboard_set(rid)
+	if status_label != null:
+		status_label.text = "Status: Copied Room ID '%s' to clipboard." % rid
+		status_label.modulate = Color(0.55, 0.95, 0.65)
 
 
 func _on_ready_pressed() -> void:
@@ -93,6 +165,10 @@ func _on_connection_state_changed(new_state: NetworkManager.ConnectionState, det
 	_refresh_ui()
 
 
+func _on_room_start_blocked(reason: String) -> void:
+	_show_validation_error(reason)
+
+
 func _on_room_updated(_info: Dictionary, _players: Dictionary) -> void:
 	_refresh_ui()
 
@@ -100,18 +176,36 @@ func _on_room_updated(_info: Dictionary, _players: Dictionary) -> void:
 func _refresh_ui() -> void:
 	var in_room := NetworkManager.is_online_match()
 	var is_host := in_room and multiplayer.is_server()
+	var all_ready := in_room and NetworkManager.are_all_players_ready()
 
 	if room_id_label != null:
 		if in_room:
-			var sname := str(NetworkManager.room_info.get("server_name", "VECTOR STRIKE ARENA"))
-			room_id_label.text = "%s  |  Room: %s  (%d / %d)" % [
-				sname,
-				str(NetworkManager.room_info.get("room_id", "-")),
+			var rid := str(NetworkManager.room_info.get("room_id", "-"))
+			var lan_ip := str(NetworkManager.room_info.get("lan_ip", NetworkManager.room_info.get("host_ip", "127.0.0.1")))
+			var port := int(NetworkManager.room_info.get("port", NetworkProtocol.DEFAULT_PORT))
+			room_id_label.text = "Room ID: %s  |  LAN: %s:%d  |  Players: %d / %d" % [
+				rid,
+				lan_ip,
+				port,
 				NetworkManager.room_players.size(),
 				int(NetworkManager.room_info.get("max_players", 2)),
 			]
 		else:
 			room_id_label.text = "Room: Not connected"
+
+	if copy_room_id_button != null:
+		copy_room_id_button.disabled = not in_room or str(NetworkManager.room_info.get("room_id", "")).is_empty()
+
+	if guide_label != null:
+		if is_host:
+			var lan_ip := str(NetworkManager.room_info.get("lan_ip", "127.0.0.1"))
+			var port := int(NetworkManager.room_info.get("port", NetworkProtocol.DEFAULT_PORT))
+			var rid := str(NetworkManager.room_info.get("room_id", ""))
+			guide_label.text = "Share with friends on same Wi-Fi -> IP: %s | Port: %d | Room ID: %s" % [lan_ip, port, rid]
+		elif in_room:
+			guide_label.text = "Connected! Tap READY and wait for the host to start DUSTYARD."
+		else:
+			guide_label.text = "LAN: Host taps CREATE ROOM, then shares LAN IP + Port 7777 + Room ID."
 
 	if player_list != null:
 		player_list.clear()
@@ -125,4 +219,8 @@ func _refresh_ui() -> void:
 		ready_button.disabled = not in_room
 		ready_button.text = "UNREADY" if _is_ready else "READY"
 	if start_button != null:
-		start_button.disabled = not is_host
+		start_button.disabled = not is_host or not all_ready
+		if is_host and not all_ready:
+			start_button.text = "WAIT FOR READY"
+		else:
+			start_button.text = "START MATCH"
