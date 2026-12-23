@@ -7,6 +7,11 @@ signal landed
 signal state_updated(state: Dictionary)
 signal posture_changed(new_posture: int)
 signal crosshair_target_changed(is_enemy: bool, target_node: Node3D)
+signal medkit_count_changed(count: int)
+signal healing_started(duration: float)
+signal healing_progress(remaining: float, duration: float)
+signal healing_completed(healed_amount: float)
+signal healing_cancelled
 
 enum Posture {
 	STANDING = 0,
@@ -60,6 +65,11 @@ var _server_next_fire_msec: int = 0
 var _crosshair_enemy: Node3D = null
 var _assist_target: Node3D = null
 var _last_crosshair_on_enemy: bool = false
+var medkit_count: int = 2
+var is_healing: bool = false
+var _heal_timer: float = 0.0
+var _heal_duration: float = 3.5
+var _heal_amount: float = 75.0
 
 
 func _ready() -> void:
@@ -69,7 +79,9 @@ func _ready() -> void:
 	if health_component != null:
 		health_component.owner_peer_id = peer_id
 		health_component.died.connect(_on_died)
+		health_component.damaged.connect(_on_damaged)
 		health_component.health_changed.connect(_on_server_health_changed)
+	medkit_count = clampi(int(ConfigManager.get_value("gameplay", "medkit_starting_count", 2)), 0, int(ConfigManager.get_value("gameplay", "medkit_max_count", 4)))
 
 	if weapon_controller != null and visual_root != null:
 		weapon_controller.bind_socket(visual_root.weapon_socket)
@@ -103,6 +115,12 @@ func _physics_process(delta: float) -> void:
 			if _respawn_timer <= 0.0:
 				_respawn()
 		return
+
+	if is_healing:
+		_heal_timer = maxf(0.0, _heal_timer - delta)
+		healing_progress.emit(_heal_timer, _heal_duration)
+		if _heal_timer <= 0.0:
+			_complete_medkit()
 
 	if is_bot:
 		if _is_authoritative():
@@ -151,15 +169,24 @@ func _physics_process(delta: float) -> void:
 		else:
 			visual_root.set_aim_pitch(0.0)
 
-	if InputManager.consume_weapon_switch_pressed() and weapon_controller != null:
+	var switch_pressed := InputManager.consume_weapon_switch_pressed()
+	var reload_pressed := InputManager.consume_reload_pressed()
+	var medkit_pressed := InputManager.consume_medkit_pressed()
+
+	if medkit_pressed:
+		start_medkit()
+	if is_healing and (is_firing or jump_pressed or switch_pressed or reload_pressed):
+		cancel_medkit()
+
+	if switch_pressed and weapon_controller != null:
 		weapon_controller.cycle_weapon()
 		if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 			server_sync_weapon.rpc_id(1, weapon_controller.get_current_slot())
-	if InputManager.consume_reload_pressed() and weapon_controller != null:
+	if reload_pressed and weapon_controller != null:
 		weapon_controller.start_reload()
 		if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 			server_request_reload.rpc_id(1)
-	if InputManager.is_fire_held():
+	if is_firing:
 		fire_from_camera()
 
 	_update_crosshair_targeting(delta, is_aiming or is_firing)
@@ -530,6 +557,10 @@ func client_sync_respawn(pos: Vector3, yaw: float) -> void:
 		weapon_controller.reset_ammo()
 	if visual_root != null:
 		visual_root.reset_alive()
+	is_healing = false
+	_heal_timer = 0.0
+	medkit_count = clampi(int(ConfigManager.get_value("gameplay", "medkit_starting_count", 2)), 0, int(ConfigManager.get_value("gameplay", "medkit_max_count", 4)))
+	medkit_count_changed.emit(medkit_count)
 	request_posture(Posture.STANDING, true)
 
 
@@ -634,7 +665,14 @@ func _on_reload_started(_duration: float) -> void:
 		visual_root.play_reload()
 
 
+func _on_damaged(_amount: float, _attacker_id: int) -> void:
+	if is_healing:
+		cancel_medkit()
+
+
 func _on_died(_victim_id: int, attacker_id: int) -> void:
+	if is_healing:
+		cancel_medkit()
 	velocity = Vector3.ZERO
 	_respawn_timer = health_component.respawn_delay if health_component != null else 3.0
 	if is_local_controlled():
@@ -662,3 +700,99 @@ func _respawn() -> void:
 		client_sync_respawn.rpc(pos, yaw)
 	else:
 		client_sync_respawn(pos, yaw)
+
+
+func can_start_medkit() -> bool:
+	if is_healing or medkit_count <= 0 or health_component == null or health_component.is_dead:
+		return false
+	return health_component.current_health < health_component.max_health
+
+
+func start_medkit() -> bool:
+	if not can_start_medkit():
+		return false
+	medkit_count -= 1
+	medkit_count_changed.emit(medkit_count)
+	_heal_duration = maxf(0.5, float(ConfigManager.get_value("gameplay", "medkit_duration", 3.5)))
+	_heal_amount = maxf(1.0, float(ConfigManager.get_value("gameplay", "medkit_heal_amount", 75.0)))
+	_heal_timer = _heal_duration
+	is_healing = true
+	if visual_root != null:
+		visual_root.set_healing(true)
+	healing_started.emit(_heal_duration)
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		server_request_medkit.rpc_id(1)
+	return true
+
+
+func cancel_medkit() -> void:
+	if not is_healing:
+		return
+	is_healing = false
+	_heal_timer = 0.0
+	if visual_root != null:
+		visual_root.set_healing(false)
+	healing_cancelled.emit()
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		server_cancel_medkit.rpc_id(1)
+
+
+func _complete_medkit() -> void:
+	is_healing = false
+	_heal_timer = 0.0
+	if visual_root != null:
+		visual_root.set_healing(false)
+	var healed := 0.0
+	if _is_authoritative() and health_component != null and not health_component.is_dead:
+		healed = health_component.heal(_heal_amount)
+		if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+			client_sync_health.rpc(health_component.current_health, false, 0)
+			client_sync_healing_state.rpc(false, 0.0, medkit_count)
+	healing_completed.emit(healed)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_request_medkit() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	if not can_start_medkit():
+		client_sync_healing_state.rpc_id(peer_id, false, 0.0, medkit_count)
+		return
+	medkit_count -= 1
+	_heal_duration = maxf(0.5, float(ConfigManager.get_value("gameplay", "medkit_duration", 3.5)))
+	_heal_amount = maxf(1.0, float(ConfigManager.get_value("gameplay", "medkit_heal_amount", 75.0)))
+	_heal_timer = _heal_duration
+	is_healing = true
+	if visual_root != null:
+		visual_root.set_healing(true)
+	client_sync_healing_state.rpc(true, _heal_duration, medkit_count)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_cancel_medkit() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	is_healing = false
+	_heal_timer = 0.0
+	if visual_root != null:
+		visual_root.set_healing(false)
+	client_sync_healing_state.rpc(false, 0.0, medkit_count)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_sync_healing_state(active: bool, duration: float, synced_count: int) -> void:
+	medkit_count = clampi(synced_count, 0, int(ConfigManager.get_value("gameplay", "medkit_max_count", 4)))
+	medkit_count_changed.emit(medkit_count)
+	if active:
+		_heal_duration = maxf(0.5, duration)
+		_heal_timer = _heal_duration
+		is_healing = true
+		if visual_root != null:
+			visual_root.set_healing(true)
+		healing_started.emit(_heal_duration)
+	else:
+		is_healing = false
+		_heal_timer = 0.0
+		if visual_root != null:
+			visual_root.set_healing(false)
+		healing_cancelled.emit()

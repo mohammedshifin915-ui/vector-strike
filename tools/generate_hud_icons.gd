@@ -17,7 +17,8 @@ func _init() -> void:
 	_make_switch()
 	_make_pause()
 	_make_settings()
-	print("[HudIconGen] Generated 10 HUD icons in %s" % OUT_DIR)
+	_make_medkit()
+	print("[HudIconGen] Generated 11 HUD icons in %s" % OUT_DIR)
 	quit(0)
 
 
@@ -55,6 +56,16 @@ func _rect(img: Image, x0: float, y0: float, w: float, h: float, col: Color = Co
 	for y in range(maxi(0, int(y0)), mini(SZ, int(y0 + h))):
 		for x in range(maxi(0, int(x0)), mini(SZ, int(x0 + w))):
 			img.set_pixel(x, y, col)
+
+
+func _make_medkit() -> void:
+	var img := _new_img()
+	var green := Color(0.32, 0.95, 0.52, 1.0)
+	_rect(img, 12, 16, 40, 36, Color(1, 1, 1, 0.92))
+	_rect(img, 24, 10, 16, 6, Color(1, 1, 1, 0.92))
+	_rect(img, 28, 22, 8, 24, green)
+	_rect(img, 20, 30, 24, 8, green)
+	img.save_png(OUT_DIR + "/icon_medkit.png")
 
 
 func _make_fire() -> void:

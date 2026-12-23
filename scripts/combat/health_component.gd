@@ -44,6 +44,15 @@ func take_damage(amount: float, attacker_peer_id: int = 0) -> void:
 		died.emit(owner_peer_id, attacker_peer_id)
 
 
+func heal(amount: float) -> float:
+	if is_dead or amount <= 0.0 or current_health >= max_health:
+		return 0.0
+	var prev := current_health
+	current_health = minf(max_health, current_health + amount)
+	health_changed.emit(current_health, max_health)
+	return current_health - prev
+
+
 func reset_health() -> void:
 	is_dead = false
 	current_health = max_health

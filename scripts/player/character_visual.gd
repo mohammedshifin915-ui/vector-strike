@@ -29,6 +29,8 @@ var _crouch_weight: float = 0.0
 var _prone_weight: float = 0.0
 var _aim_pitch: float = 0.0
 var _target_aim_pitch: float = 0.0
+var _is_healing: bool = false
+var _heal_weight: float = 0.0
 
 var _bone_indices: Dictionary = {}
 
@@ -46,12 +48,17 @@ func set_aim_pitch(pitch: float) -> void:
 	_target_aim_pitch = clampf(pitch, -0.75, 0.75)
 
 
+func set_healing(active: bool) -> void:
+	_is_healing = active
+
+
 func _process(delta: float) -> void:
 	var target_crouch := 1.0 if _posture == 1 else 0.0
 	var target_prone := 1.0 if _posture == 2 else 0.0
 	var t := clampf(12.0 * delta, 0.0, 1.0)
 	_crouch_weight = lerpf(_crouch_weight, target_crouch, t)
 	_prone_weight = lerpf(_prone_weight, target_prone, t)
+	_heal_weight = lerpf(_heal_weight, 1.0 if _is_healing else 0.0, t)
 
 	if _model_root != null and not _is_dead:
 		# Prone: model_root has rotation.y = PI (GLB faces +Z), so +1.54 rad around local X lays flat face-DOWN.
@@ -232,6 +239,12 @@ func _apply_posture_to_skeleton() -> void:
 		_rotate_bone_skel_axis("Head", Vector3.RIGHT, -0.65 * pw)
 		_rotate_bone_skel_axis("LeftUpperArm", Vector3.RIGHT, -0.80 * pw)
 		_rotate_bone_skel_axis("RightUpperArm", Vector3.RIGHT, -0.80 * pw)
+	if _heal_weight > 0.01:
+		var hw := _heal_weight
+		_rotate_bone_skel_axis("LeftUpperArm", Vector3.RIGHT, -0.65 * hw)
+		_rotate_bone_skel_axis("RightUpperArm", Vector3.RIGHT, -0.65 * hw)
+		_rotate_bone_skel_axis("LeftUpperArm", Vector3.UP, -0.45 * hw)
+		_rotate_bone_skel_axis("RightUpperArm", Vector3.UP, 0.45 * hw)
 
 
 func _rotate_bone_skel_axis(bname: String, skel_axis: Vector3, angle: float) -> void:
@@ -295,6 +308,8 @@ func reset_alive() -> void:
 	_posture = 0
 	_crouch_weight = 0.0
 	_prone_weight = 0.0
+	_is_healing = false
+	_heal_weight = 0.0
 	visible = true
 	if _skeleton != null and _bone_indices.has("Spine"):
 		_skeleton.set_bone_pose_rotation(_bone_indices["Spine"], Quaternion.IDENTITY)

@@ -35,6 +35,10 @@ const DEFAULTS := {
 	},
 	"gameplay": {
 		"offline_bot_count": 12,
+		"medkit_heal_amount": 75.0,
+		"medkit_duration": 3.5,
+		"medkit_starting_count": 2,
+		"medkit_max_count": 4,
 	},
 	"hud_layout": {},
 }

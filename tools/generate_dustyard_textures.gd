@@ -55,18 +55,26 @@ func _save_height_pair(base_name: String, size: int, height_fn: Callable, color_
 
 
 func _gen_sand() -> void:
-	var n1 := _make_noise(101, 0.022, 4)
-	var n2 := _make_noise(102, 0.14, 3)
-	var n3 := _make_noise(103, 0.009, 2)
+	var n1 := _make_noise(101, 0.032, 4)
+	var n2 := _make_noise(102, 0.18, 3)
+	var n3 := _make_noise(103, 0.011, 3)
+	var n_stone := _make_noise(104, 0.42, 2)
 	_save_height_pair("tex_desert_sand", 256,
 		func(x: int, y: int, s: int) -> float:
-			var ripple := sin((float(x) * 0.16 + n1.get_noise_2d(x, y) * 7.0)) * 0.34
-			var grain := n2.get_noise_2d(x % s, y % s) * 0.30
-			return clampf(0.5 + ripple + grain, 0.0, 1.0),
+			var tuft := n1.get_noise_2d(x % s, y % s) * 0.28
+			var blade := n2.get_noise_2d(x % s, y % s) * 0.26
+			var pebble := maxf(0.0, n_stone.get_noise_2d(x % s, y % s) - 0.35) * 0.45
+			return clampf(0.48 + tuft + blade + pebble, 0.0, 1.0),
 		func(x: int, y: int, h: float, _s: int) -> Color:
-			var macro := n3.get_noise_2d(x, y) * 0.08
-			return Color(0.56 + h * 0.16 + macro, 0.43 + h * 0.13 + macro * 0.8, 0.27 + h * 0.09 + macro * 0.5, 1.0),
-		2.2
+			var soil_mask := clampf((n3.get_noise_2d(x, y) + 0.15) * 1.1, 0.0, 1.0)
+			var pebble := maxf(0.0, n_stone.get_noise_2d(x, y) - 0.42)
+			var grass_col := Color(0.18 + h * 0.14, 0.29 + h * 0.17, 0.13 + h * 0.09, 1.0)
+			var soil_col := Color(0.28 + h * 0.10, 0.25 + h * 0.08, 0.17 + h * 0.06, 1.0)
+			var col := grass_col.lerp(soil_col, soil_mask * 0.38)
+			if pebble > 0.0:
+				col = col.lerp(Color(0.42, 0.43, 0.40, 1.0), clampf(pebble * 2.2, 0.0, 0.7))
+			return col,
+		2.6
 	)
 
 
@@ -164,16 +172,16 @@ func _gen_hazard_yellow() -> void:
 func _gen_grass_tuft() -> void:
 	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	for blade in range(14):
-		var bx := 18.0 + float(blade) * 6.8
-		var lean := (float(blade) - 6.5) * 2.2
-		for i in range(96):
-			var t := float(i) / 96.0
+	for blade in range(16):
+		var bx := 14.0 + float(blade) * 6.4
+		var lean := (float(blade) - 7.5) * 2.1
+		for i in range(98):
+			var t := float(i) / 98.0
 			var px := int(clampf(bx + lean * t * t, 0, 127))
-			var py := int(clampf(126.0 - float(i) * (0.75 + (blade % 3) * 0.12), 0, 127))
-			var col := Color(0.56 + t * 0.18, 0.48 + t * 0.16, 0.24 + t * 0.08, 1.0)
+			var py := int(clampf(126.0 - float(i) * (0.76 + (blade % 3) * 0.13), 0, 127))
+			var col := Color(0.18 + t * 0.14, 0.31 + t * 0.22, 0.12 + t * 0.08, 1.0)
 			img.set_pixel(px, py, col)
-			if px + 1 < 128 and t < 0.7:
+			if px + 1 < 128 and t < 0.72:
 				img.set_pixel(px + 1, py, col)
 	img.save_png("%s/tex_desert_grass.png" % OUT_DIR)
 

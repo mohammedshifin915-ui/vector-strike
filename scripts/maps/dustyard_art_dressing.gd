@@ -96,7 +96,7 @@ func _build_grass_multimesh(spawns: Array[Vector3]) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41051
 	var transforms: Array[Transform3D] = []
-	for _i in range(220):
+	for _i in range(520):
 		var px := rng.randf_range(-84.0, 84.0)
 		var pz := rng.randf_range(-69.0, 69.0)
 		# Keep central combat pad and main asphalt road clear
@@ -107,10 +107,11 @@ func _build_grass_multimesh(spawns: Array[Vector3]) -> void:
 		var pos := Vector3(px, 0.0, pz)
 		if not _is_clear_of_spawns(pos, spawns, 5.5):
 			continue
-		var s := rng.randf_range(0.75, 1.35)
-		var b := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(s, s, s))
+		var sx := rng.randf_range(0.75, 1.35)
+		var sy := rng.randf_range(0.65, 1.45)
+		var b := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sx, sy, sx))
 		transforms.append(Transform3D(b, pos))
-		if transforms.size() >= 96:
+		if transforms.size() >= 240:
 			break
 
 	var mm := MultiMesh.new()
@@ -154,8 +155,8 @@ func _build_shrub_multimesh(spawns: Array[Vector3]) -> void:
 	shrub_mesh.rings = 3
 
 	var shrub_mat := StandardMaterial3D.new()
-	shrub_mat.albedo_color = Color(0.36, 0.37, 0.22, 1.0)
-	shrub_mat.roughness = 0.95
+	shrub_mat.albedo_color = Color(0.18, 0.31, 0.14, 1.0)
+	shrub_mat.roughness = 0.94
 
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

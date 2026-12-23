@@ -8,6 +8,7 @@ signal weapon_switch_requested
 signal crouch_requested
 signal prone_requested
 signal stand_requested
+signal medkit_requested
 
 var _touch_move: Vector2 = Vector2.ZERO
 var _touch_look_delta: Vector2 = Vector2.ZERO
@@ -22,6 +23,7 @@ var _switch_queued: bool = false
 var _crouch_queued: bool = false
 var _prone_queued: bool = false
 var _stand_queued: bool = false
+var _medkit_queued: bool = false
 var _mouse_look_active: bool = false
 
 
@@ -56,6 +58,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				trigger_touch_crouch()
 			elif key.keycode == KEY_Z:
 				trigger_touch_prone()
+			elif key.keycode == KEY_H:
+				trigger_touch_medkit()
 
 
 func set_touch_move(direction: Vector2) -> void:
@@ -112,6 +116,11 @@ func trigger_touch_prone() -> void:
 func trigger_touch_stand() -> void:
 	_stand_queued = true
 	stand_requested.emit()
+
+
+func trigger_touch_medkit() -> void:
+	_medkit_queued = true
+	medkit_requested.emit()
 
 
 func get_move_vector() -> Vector2:
@@ -176,6 +185,12 @@ func consume_stand_pressed() -> bool:
 	return t
 
 
+func consume_medkit_pressed() -> bool:
+	var t := _medkit_queued
+	_medkit_queued = false
+	return t
+
+
 func is_jump_held() -> bool:
 	var kb_jump := Input.is_action_pressed("jump") if InputMap.has_action("jump") else Input.is_key_pressed(KEY_SPACE)
 	return _jump_held or kb_jump
@@ -206,4 +221,5 @@ func reset_inputs() -> void:
 	_crouch_queued = false
 	_prone_queued = false
 	_stand_queued = false
+	_medkit_queued = false
 	_mouse_look_active = false

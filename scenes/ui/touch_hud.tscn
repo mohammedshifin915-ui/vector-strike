@@ -1,10 +1,11 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/touch_hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://scripts/ui/virtual_joystick.gd" id="2_joy"]
 [ext_resource type="Script" path="res://scripts/ui/touch_look_area.gd" id="3_look"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_fire.png" id="4_fire"]
 [ext_resource type="Script" path="res://scripts/ui/fire_joystick.gd" id="14_firejoy"]
+[ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_medkit.png" id="15_medkit"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_jump.png" id="5_jump"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_aim.png" id="6_aim"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_reload.png" id="7_reload"]
@@ -190,6 +191,61 @@ focus_mode = 0
 icon = ExtResource("11_stand")
 icon_alignment = 1
 expand_icon = true
+
+[node name="MedkitButton" type="Button" parent="Root/RightControls"]
+layout_mode = 0
+offset_left = 700.0
+offset_top = 415.0
+offset_right = 778.0
+offset_bottom = 493.0
+focus_mode = 0
+icon = ExtResource("15_medkit")
+icon_alignment = 1
+expand_icon = true
+
+[node name="MedkitCountLabel" type="Label" parent="Root/RightControls/MedkitButton"]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -26.0
+offset_top = -24.0
+offset_right = -4.0
+offset_bottom = -2.0
+grow_horizontal = 0
+grow_vertical = 0
+text = "2"
+horizontal_alignment = 2
+vertical_alignment = 2
+
+[node name="HealingOverlay" type="VBoxContainer" parent="Root"]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -120.0
+offset_top = -130.0
+offset_right = 120.0
+offset_bottom = -78.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="HealingLabel" type="Label" parent="Root/HealingOverlay"]
+layout_mode = 2
+text = "HEALING 3.5s"
+horizontal_alignment = 1
+
+[node name="HealingBar" type="ProgressBar" parent="Root/HealingOverlay"]
+custom_minimum_size = Vector2(220, 14)
+layout_mode = 2
+max_value = 1.0
+show_percentage = false
 
 [node name="TopLeftStatus" type="VBoxContainer" parent="Root"]
 layout_mode = 1

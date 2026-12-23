@@ -31,6 +31,11 @@ const FireJoystickScript := preload("res://scripts/ui/fire_joystick.gd")
 @onready var crouch_button: Button = $Root/RightControls/CrouchButton
 @onready var prone_button: Button = $Root/RightControls/ProneButton
 @onready var stand_button: Button = $Root/RightControls/StandButton
+@onready var medkit_button: Button = $Root/RightControls/MedkitButton
+@onready var medkit_count_label: Label = $Root/RightControls/MedkitButton/MedkitCountLabel
+@onready var healing_overlay: Control = $Root/HealingOverlay
+@onready var healing_label: Label = $Root/HealingOverlay/HealingLabel
+@onready var healing_bar: ProgressBar = $Root/HealingOverlay/HealingBar
 @onready var pause_button: Button = $Root/TopBar/PauseButton
 
 @onready var pause_overlay: Control = $Root/PauseOverlay
@@ -74,6 +79,7 @@ const BASE_SIZES := {
 	"prone": Vector2(78, 78),
 	"stand": Vector2(78, 78),
 	"switch": Vector2(78, 78),
+	"medkit": Vector2(78, 78),
 }
 
 
@@ -101,6 +107,8 @@ func _ready() -> void:
 		prone_button.pressed.connect(func(): InputManager.trigger_touch_prone())
 	if stand_button != null:
 		stand_button.pressed.connect(func(): InputManager.trigger_touch_stand())
+	if medkit_button != null:
+		medkit_button.pressed.connect(func(): InputManager.trigger_touch_medkit())
 	if pause_button != null:
 		pause_button.pressed.connect(_on_pause_pressed)
 
@@ -174,7 +182,7 @@ func _apply_tactical_button_styles() -> void:
 	pressed.set_border_width_all(2)
 	pressed.set_corner_radius_all(18)
 
-	var buttons := [jump_button, aim_button, reload_button, switch_button, crouch_button, prone_button, stand_button, pause_button]
+	var buttons := [jump_button, aim_button, reload_button, switch_button, crouch_button, prone_button, stand_button, medkit_button, pause_button]
 	for b in buttons:
 		if b == null:
 			continue
@@ -194,6 +202,7 @@ func _get_control_map() -> Dictionary:
 		"prone": prone_button,
 		"stand": stand_button,
 		"switch": switch_button,
+		"medkit": medkit_button,
 	}
 
 
@@ -241,8 +250,14 @@ func _bind_player(player: PlayerController) -> void:
 	_bound_player = player
 	player.posture_changed.connect(_on_posture_changed)
 	player.crosshair_target_changed.connect(_on_crosshair_target_changed)
+	player.medkit_count_changed.connect(_on_medkit_count_changed)
+	player.healing_started.connect(_on_healing_started)
+	player.healing_progress.connect(_on_healing_progress)
+	player.healing_completed.connect(_on_healing_ended)
+	player.healing_cancelled.connect(_on_healing_ended)
 	_on_posture_changed(player.current_posture)
 	_on_crosshair_target_changed(player.is_crosshair_on_enemy(), null)
+	_on_medkit_count_changed(player.medkit_count)
 
 	if player.health_component != null:
 		player.health_component.health_changed.connect(_on_health_changed)
@@ -263,6 +278,36 @@ func _bind_player(player: PlayerController) -> void:
 func _on_crosshair_target_changed(is_enemy: bool, _target_node: Node3D) -> void:
 	if reticle != null:
 		reticle.modulate = Color(1.0, 0.2, 0.2, 1.0) if is_enemy else Color(1.0, 1.0, 1.0, 0.92)
+
+
+func _on_medkit_count_changed(count: int) -> void:
+	if medkit_count_label != null:
+		medkit_count_label.text = str(count)
+	if medkit_button != null:
+		medkit_button.disabled = count <= 0
+
+
+func _on_healing_started(duration: float) -> void:
+	if healing_overlay != null:
+		healing_overlay.visible = true
+	if healing_bar != null:
+		healing_bar.max_value = maxf(0.1, duration)
+		healing_bar.value = 0.0
+	if healing_label != null:
+		healing_label.text = "HEALING %.1fs" % duration
+
+
+func _on_healing_progress(remaining: float, duration: float) -> void:
+	if healing_bar != null:
+		healing_bar.max_value = maxf(0.1, duration)
+		healing_bar.value = clampf(duration - remaining, 0.0, duration)
+	if healing_label != null:
+		healing_label.text = "HEALING %.1fs" % maxf(0.0, remaining)
+
+
+func _on_healing_ended(_amount: float = 0.0) -> void:
+	if healing_overlay != null:
+		healing_overlay.visible = false
 
 
 func _on_posture_changed(new_posture: int) -> void:
