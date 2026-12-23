@@ -1,0 +1,14 @@
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/dustyard/tex_asphalt_yard_albedo.png" id="1_alb"]
+[ext_resource type="Texture2D" path="res://assets/textures/dustyard/tex_asphalt_yard_normal.png" id="2_nrm"]
+
+[resource]
+albedo_texture = ExtResource("1_alb")
+roughness = 0.82
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("2_nrm")
+uv1_scale = Vector3(0.18, 0.18, 0.18)
+uv1_triplanar = true
+uv1_world_triplanar = true
