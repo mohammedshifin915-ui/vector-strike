@@ -43,6 +43,32 @@ var _last_host: String = "127.0.0.1"
 var _last_port: int = NetworkProtocol.DEFAULT_PORT
 var _expected_room_id: String = ""
 var _ip_connect_timestamps: Dictionary = {} # ip (String) -> float (unix time)
+var _server_reporter: Node = null
+
+
+func set_server_reporter(reporter: Node) -> void:
+	_server_reporter = reporter
+
+
+func _get_lobby_status_string() -> String:
+	var max_p := int(room_info.get("max_players", 2))
+	if room_players.size() >= max_p:
+		return "full"
+	return "in_match" if bool(room_info.get("in_match", false)) else "waiting"
+
+
+func _sync_lobby_to_supabase(is_heartbeat: bool = false) -> void:
+	if not GameStateManager.is_dedicated_server or _server_reporter == null:
+		return
+	var rid := str(room_info.get("room_id", ""))
+	if rid.is_empty():
+		return
+	var max_p := int(room_info.get("max_players", 2))
+	var status_str := _get_lobby_status_string()
+	if is_heartbeat:
+		_server_reporter.call("send_lobby_heartbeat", rid, room_players.size(), max_p, status_str)
+	else:
+		_server_reporter.call("update_lobby_state", rid, room_players.size(), max_p, status_str)
 
 
 func _ready() -> void:
@@ -65,6 +91,7 @@ func _process(delta: float) -> void:
 				"max_players": room_info.get("max_players", 8),
 				"port": room_info.get("port", NetworkProtocol.DEFAULT_PORT),
 			})
+			_sync_lobby_to_supabase(true)
 
 
 func host_room(
@@ -122,6 +149,8 @@ func host_room(
 
 	_set_state(ConnectionState.HOSTING, "Hosting %s (%s) on UDP %d (max %d)" % [clean_sname, resolved_id, port, clamped_cap])
 	_log_server("server_started", {"server_name": clean_sname, "room_id": resolved_id, "port": port, "max_players": clamped_cap})
+	if GameStateManager.is_dedicated_server and _server_reporter != null:
+		_server_reporter.call("register_lobby", resolved_id, clean_sname, resolved_host_ip, port, clamped_cap, 0, "waiting")
 	room_updated.emit(room_info, room_players)
 	return OK
 
@@ -202,7 +231,10 @@ func disconnect_from_match(emit_state: bool = true) -> void:
 
 func shutdown_server() -> void:
 	if state == ConnectionState.HOSTING:
-		_log_server("server_shutdown", {"room_id": room_info.get("room_id", ""), "players": room_players.size()})
+		var rid := str(room_info.get("room_id", ""))
+		_log_server("server_shutdown", {"room_id": rid, "players": room_players.size()})
+		if GameStateManager.is_dedicated_server and _server_reporter != null and not rid.is_empty():
+			_server_reporter.call("close_lobby", rid)
 	disconnect_from_match(true)
 
 
@@ -255,6 +287,7 @@ func host_start_match(force: bool = false) -> bool:
 		return false
 	room_info["in_match"] = true
 	_broadcast_room_state()
+	_sync_lobby_to_supabase(false)
 	_log_server("match_start", {"room_id": room_info.get("room_id", ""), "players": room_players.size()})
 	client_start_match.rpc(DUSTYARD_SCENE)
 	return true
@@ -272,6 +305,7 @@ func host_return_to_lobby() -> void:
 		return
 	room_info["in_match"] = false
 	_broadcast_room_state()
+	_sync_lobby_to_supabase(false)
 	_log_server("return_to_lobby", {"room_id": room_info.get("room_id", "")})
 	client_return_to_lobby.rpc(LOBBY_SCENE)
 
@@ -307,6 +341,12 @@ func server_register_client(player_name: String, requested_room_id: String = "")
 		client_reject_connection.rpc_id(sender_id, "Room ID mismatch (expected '%s')." % active_id)
 		_peer.disconnect_peer(sender_id, false)
 		return
+	var max_p := int(room_info.get("max_players", 2))
+	if not room_players.has(sender_id) and room_players.size() >= max_p:
+		_log_server("reject_room_full", {"peer_id": sender_id, "max_players": max_p})
+		client_reject_connection.rpc_id(sender_id, "Room is full (%d/%d)." % [room_players.size(), max_p])
+		_peer.disconnect_peer(sender_id, false)
+		return
 
 	var clean_name := player_name.strip_edges().substr(0, 24)
 	if clean_name.is_empty():
@@ -315,6 +355,7 @@ func server_register_client(player_name: String, requested_room_id: String = "")
 	room_players[sender_id] = {"name": clean_name, "ready": false, "team_id": team_id}
 	_log_server("peer_registered", {"peer_id": sender_id, "name": clean_name, "team_id": team_id})
 	_broadcast_room_state()
+	_sync_lobby_to_supabase(false)
 	if bool(room_info.get("in_match", false)):
 		client_start_match.rpc_id(sender_id, DUSTYARD_SCENE)
 
@@ -422,6 +463,7 @@ func _handle_server_peer_departure(peer_id: int, reason: String) -> void:
 	room_players.erase(peer_id)
 	_log_server(reason, {"peer_id": peer_id, "remaining": room_players.size()})
 	_broadcast_room_state()
+	_sync_lobby_to_supabase(false)
 	peer_left.emit(peer_id)
 
 

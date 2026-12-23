@@ -1,7 +1,9 @@
 extends Control
-## Online & LAN Multiplayer Lobby UI for creating, joining, readying, and starting rooms.
+## Online & LAN Multiplayer Lobby UI: listen-server hosting, manual LAN join,
+## Supabase Room ID lookup, and Online Room Browser.
 
 const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
+const MatchmakingServiceScript := preload("res://scripts/matchmaking/matchmaking_service.gd")
 
 @onready var status_label: Label = $RootPanel/VBox/StatusLabel
 @onready var room_id_label: Label = $RootPanel/VBox/RoomBannerRow/RoomInfoLabel
@@ -14,15 +16,28 @@ const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 @onready var capacity_option: OptionButton = $RootPanel/VBox/HostRow/CapacityOption
 @onready var create_button: Button = $RootPanel/VBox/HostRow/CreateButton
 @onready var join_button: Button = $RootPanel/VBox/JoinRow/JoinButton
+@onready var find_join_button: Button = $RootPanel/VBox/JoinRow/FindJoinButton
 @onready var player_list: ItemList = $RootPanel/VBox/PlayerList
+@onready var refresh_rooms_button: Button = $RootPanel/VBox/BrowserHeader/RefreshRoomsButton
+@onready var join_selected_button: Button = $RootPanel/VBox/BrowserHeader/JoinSelectedButton
+@onready var online_rooms_list: ItemList = $RootPanel/VBox/OnlineRoomsList
 @onready var ready_button: Button = $RootPanel/VBox/ActionRow/ReadyButton
 @onready var start_button: Button = $RootPanel/VBox/ActionRow/StartButton
 @onready var back_button: Button = $RootPanel/VBox/ActionRow/BackButton
 
 var _is_ready: bool = false
+var _matchmaking: Node
+var _discovered_rooms: Array = []
 
 
 func _ready() -> void:
+	_matchmaking = MatchmakingServiceScript.new()
+	_matchmaking.name = "MatchmakingService"
+	add_child(_matchmaking)
+	_matchmaking.room_lookup_succeeded.connect(_on_room_lookup_succeeded)
+	_matchmaking.room_lookup_failed.connect(_on_room_lookup_failed)
+	_matchmaking.rooms_listed.connect(_on_rooms_listed)
+
 	if capacity_option != null:
 		capacity_option.clear()
 		capacity_option.add_item("2 Players", 2)
@@ -38,6 +53,14 @@ func _ready() -> void:
 		create_button.pressed.connect(_on_create_pressed)
 	if join_button != null:
 		join_button.pressed.connect(_on_join_pressed)
+	if find_join_button != null:
+		find_join_button.pressed.connect(_on_find_join_pressed)
+	if refresh_rooms_button != null:
+		refresh_rooms_button.pressed.connect(_on_refresh_rooms_pressed)
+	if join_selected_button != null:
+		join_selected_button.pressed.connect(_on_join_selected_pressed)
+	if online_rooms_list != null:
+		online_rooms_list.item_selected.connect(_on_online_room_selected)
 	if copy_room_id_button != null:
 		copy_room_id_button.pressed.connect(_on_copy_room_id_pressed)
 	if ready_button != null:
@@ -138,6 +161,82 @@ func _on_join_pressed() -> void:
 		return
 	_is_ready = false
 	NetworkManager.join_room(host, port, code)
+
+
+func _on_find_join_pressed() -> void:
+	_sync_local_name_before_connect()
+	var code := room_code_input.text.strip_edges() if room_code_input != null else ""
+	if code.is_empty():
+		_show_validation_error("Enter a Room ID to look up.")
+		return
+	if status_label != null:
+		status_label.text = "Status: Looking up Room ID '%s'..." % code
+		status_label.modulate = Color.WHITE
+	_matchmaking.call("lookup_room_by_id", code)
+
+
+func _on_refresh_rooms_pressed() -> void:
+	if status_label != null:
+		status_label.text = "Status: Fetching available online rooms..."
+		status_label.modulate = Color.WHITE
+	_matchmaking.call("fetch_available_rooms")
+
+
+func _on_online_room_selected(_index: int) -> void:
+	if join_selected_button != null:
+		join_selected_button.disabled = false
+
+
+func _on_join_selected_pressed() -> void:
+	if online_rooms_list == null:
+		return
+	var selected := online_rooms_list.get_selected_items()
+	if selected.is_empty():
+		return
+	var idx := selected[0]
+	if idx < 0 or idx >= _discovered_rooms.size():
+		return
+	var room: Dictionary = _discovered_rooms[idx]
+	_on_room_lookup_succeeded(room)
+
+
+func _on_room_lookup_succeeded(room_data: Dictionary) -> void:
+	var endpoint := str(room_data.get("server_endpoint", ""))
+	var port := int(room_data.get("udp_port", NetworkProtocol.DEFAULT_PORT))
+	var code := str(room_data.get("join_code", ""))
+	if host_ip_input != null:
+		host_ip_input.text = endpoint
+	if port_input != null:
+		port_input.text = str(port)
+	if room_code_input != null:
+		room_code_input.text = code
+	_is_ready = false
+	NetworkManager.join_room(endpoint, port, code)
+
+
+func _on_room_lookup_failed(reason: String) -> void:
+	_show_validation_error(reason)
+
+
+func _on_rooms_listed(rooms: Array) -> void:
+	_discovered_rooms = rooms
+	if online_rooms_list != null:
+		online_rooms_list.clear()
+		for r: Variant in rooms:
+			if r is Dictionary:
+				var d := r as Dictionary
+				online_rooms_list.add_item("[%s] %s — %d/%d (%s)" % [
+					str(d.get("join_code", "-")),
+					str(d.get("server_name", "VECTOR STRIKE")),
+					int(d.get("current_players", 0)),
+					int(d.get("max_players", 8)),
+					str(d.get("status", "waiting")),
+				])
+	if join_selected_button != null:
+		join_selected_button.disabled = true
+	if status_label != null:
+		status_label.text = "Status: Found %d joinable online room(s)." % rooms.size()
+		status_label.modulate = Color.WHITE
 
 
 func _on_copy_room_id_pressed() -> void:

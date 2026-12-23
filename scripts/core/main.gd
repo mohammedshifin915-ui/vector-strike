@@ -35,6 +35,7 @@ func _boot_dedicated_server() -> void:
 	_server_reporter = SupabaseServerReporterScript.new()
 	_server_reporter.name = "SupabaseServerReporter"
 	add_child(_server_reporter)
+	NetworkManager.set_server_reporter(_server_reporter)
 
 	var err := NetworkManager.host_room(port, max_players, room_id, server_name, public_address)
 	if err == OK:

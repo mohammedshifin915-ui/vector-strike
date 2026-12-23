@@ -1,8 +1,8 @@
 # VECTOR STRIKE — Future Maps & DUSTYARD Evolution Plan
 
-## 1. DUSTYARD (`arena_01`) — Ongoing Phase 4.5 / 4.6 / 4.7A Detailing
+## 1. DUSTYARD (`arena_01`) — Ongoing Phase 4.5 / 4.6 / 4.7A / 4.8 Detailing
 - Preserved `180 x 150` dimensions, 5 zones (`Warehouse Zone`, `Container Yard`, `Central Yard`, `Generator Station`, `Loading Dock`), `12` balanced `SpawnPoint` markers, and `NavigationRegion3D`.
-- Added flank cover crates (`FlankCrateWest`, `FlankCrateEast`), `CentralGantryBeam` architectural framing over Central Yard, Phase 4.6 west-side barriers (`NorthLaneBarrier`, `SouthLaneBarrier`), and Phase 4.7A symmetric east-side lane cover (`NorthLaneCoverCrate`, `SouthLaneCoverCrate`) reusing `industrial_crate.tscn` with zero extra real-time lights.
+- Added flank cover crates (`FlankCrateWest`, `FlankCrateEast`), `CentralGantryBeam` architectural framing over Central Yard, west-side lane barriers (`NorthLaneBarrier`, `SouthLaneBarrier`), symmetric east-side lane cover (`NorthLaneCoverCrate`, `SouthLaneCoverCrate`), and Phase 4.8 mid-yard crossfire barrier (`CentralCrossBarrier`) with zero extra real-time lights.
 - Verified multiplayer spawning across all 12 `SpawnPoint` positions (`arena_map.gd` team/distance-aware selection).
 
 ## 2. Planned Future Arenas

@@ -14,8 +14,9 @@
 | **LAN IP Detection & Display** | **Implemented** | `NetworkManager.get_local_lan_ip()` detects the host's private LAN IPv4 address and displays `LAN: <ip>:<port>` in the lobby banner. |
 | **Join Room via IP + Port (+ Room ID)** | **Implemented** | `LobbyMenu._on_join_pressed()` and `NetworkManager.join_room()` validate IP, port (`1..65535`), and Room ID, then connect over ENet UDP. |
 | **Ready-Gated Match Start** | **Implemented** | `NetworkManager.are_all_players_ready()` and `host_start_match()` prevent starting until all connected players are `READY`. |
-| **Join by Room ID Alone (No IP Needed)** | **Not Implemented** | Requires Supabase lobby registration & lookup (planned for a future phase). |
-| **Public Internet Server Deployment** | **Not Implemented** | `build/server/vector_strike_server.x86_64` is built locally, but no public VPS is deployed. |
+| **Join by Room ID Lookup (Dedicated Server)** | **Implemented** | `MatchmakingService.lookup_room_by_id()` queries `vector_strike.match_lobbies` via Supabase publishable key and connects over ENet (**JOIN BY ID**). |
+| **Online Room Browser** | **Implemented** | `MatchmakingService.fetch_available_rooms()` populates `ONLINE ROOMS` with active, non-expired, non-full dedicated server rooms (**REFRESH** / **JOIN SELECTED**). |
+| **Public Internet Server Deployment** | **Not Deployed** | `build/server/vector_strike_server.x86_64` is built locally, but no public VPS is deployed yet. Cross-network internet play awaits VPS deployment. |
 
 ---
 

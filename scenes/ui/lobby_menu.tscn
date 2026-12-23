@@ -27,16 +27,16 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -350.0
-offset_top = -250.0
-offset_right = 350.0
-offset_bottom = 250.0
+offset_left = -380.0
+offset_top = -270.0
+offset_right = 380.0
+offset_bottom = 270.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="VBox" type="VBoxContainer" parent="RootPanel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="Title" type="Label" parent="RootPanel/VBox"]
 layout_mode = 2
@@ -104,13 +104,13 @@ size_flags_horizontal = 3
 placeholder_text = "Enter Host LAN IP"
 
 [node name="PortInput" type="LineEdit" parent="RootPanel/VBox/JoinRow"]
-custom_minimum_size = Vector2(85, 0)
+custom_minimum_size = Vector2(75, 0)
 layout_mode = 2
 text = "7777"
 placeholder_text = "Port"
 
 [node name="RoomCodeInput" type="LineEdit" parent="RootPanel/VBox/JoinRow"]
-custom_minimum_size = Vector2(120, 0)
+custom_minimum_size = Vector2(115, 0)
 layout_mode = 2
 placeholder_text = "Room ID"
 
@@ -118,8 +118,35 @@ placeholder_text = "Room ID"
 layout_mode = 2
 text = "JOIN ROOM"
 
+[node name="FindJoinButton" type="Button" parent="RootPanel/VBox/JoinRow"]
+layout_mode = 2
+text = "JOIN BY ID"
+
 [node name="PlayerList" type="ItemList" parent="RootPanel/VBox"]
-custom_minimum_size = Vector2(0, 120)
+custom_minimum_size = Vector2(0, 85)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="BrowserHeader" type="HBoxContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BrowserLabel" type="Label" parent="RootPanel/VBox/BrowserHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ONLINE ROOMS (DEDICATED SERVERS)"
+
+[node name="RefreshRoomsButton" type="Button" parent="RootPanel/VBox/BrowserHeader"]
+layout_mode = 2
+text = "REFRESH"
+
+[node name="JoinSelectedButton" type="Button" parent="RootPanel/VBox/BrowserHeader"]
+layout_mode = 2
+disabled = true
+text = "JOIN SELECTED"
+
+[node name="OnlineRoomsList" type="ItemList" parent="RootPanel/VBox"]
+custom_minimum_size = Vector2(0, 85)
 layout_mode = 2
 size_flags_vertical = 3
 
@@ -128,18 +155,18 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="ReadyButton" type="Button" parent="RootPanel/VBox/ActionRow"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "READY"
 
 [node name="StartButton" type="Button" parent="RootPanel/VBox/ActionRow"]
-custom_minimum_size = Vector2(0, 44)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "START MATCH"
 
 [node name="BackButton" type="Button" parent="RootPanel/VBox/ActionRow"]
-custom_minimum_size = Vector2(110, 44)
+custom_minimum_size = Vector2(110, 42)
 layout_mode = 2
 text = "MAIN MENU"
