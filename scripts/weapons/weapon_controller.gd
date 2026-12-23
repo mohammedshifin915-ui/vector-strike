@@ -22,6 +22,7 @@ var _weapon_socket: Node3D
 var _active_model: Node3D
 var _muzzle_flash: MeshInstance3D
 var _flash_timer: float = 0.0
+var _last_hit_actor: bool = false
 
 
 func _ready() -> void:
@@ -54,6 +55,14 @@ func get_muzzle_world_position() -> Vector3:
 	if _weapon_socket != null and _weapon_socket.is_inside_tree():
 		return _weapon_socket.global_position
 	return Vector3.ZERO
+
+
+func get_current_slot() -> int:
+	return _current_index
+
+
+func get_last_hit_actor() -> bool:
+	return _last_hit_actor
 
 
 func get_current_weapon() -> WeaponData:
@@ -125,8 +134,17 @@ func try_fire(shooter: Node3D, shooter_peer_id: int, ray_origin: Vector3, ray_di
 			hit_actor = true
 			break
 
+	_last_hit_actor = hit_actor
 	shot_fired.emit(hit_actor)
 	return true
+
+
+func play_remote_shot_fx(hit_actor: bool) -> void:
+	var w := get_current_weapon()
+	_show_muzzle_flash()
+	if w != null and w.fire_sfx != null and get_parent() is Node3D:
+		AudioManager.play_sfx_3d(w.fire_sfx, (get_parent() as Node3D).global_position, -2.0)
+	shot_fired.emit(hit_actor)
 
 
 func start_reload() -> void:

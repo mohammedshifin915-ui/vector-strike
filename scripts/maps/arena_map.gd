@@ -1,6 +1,6 @@
 class_name ArenaMap
 extends Node3D
-## Manages map metadata, spawn point selection, and local/offline player spawning.
+## Manages map metadata, spawn point selection, offline bots, and online peer spawning.
 
 signal map_ready(map_id: String)
 
@@ -22,13 +22,91 @@ func _ready() -> void:
 	InputManager.reset_inputs()
 	_collect_spawn_points()
 
-	if spawn_local_player_on_ready and not GameStateManager.is_dedicated_server:
+	if NetworkManager.is_online_match():
+		_setup_online_match()
+	elif spawn_local_player_on_ready and not GameStateManager.is_dedicated_server:
 		if PlayerManager.get_local_player() == null and player_scene != null:
 			spawn_player(1, 0)
 		if bot_scene != null and GameStateManager.current_state == GameStateManager.State.PLAYING_OFFLINE:
 			_spawn_offline_bots()
 
 	map_ready.emit(map_id)
+
+
+func _exit_tree() -> void:
+	if NetworkManager.peer_joined.is_connected(_on_online_peer_joined):
+		NetworkManager.peer_joined.disconnect(_on_online_peer_joined)
+	if NetworkManager.peer_left.is_connected(_on_online_peer_left):
+		NetworkManager.peer_left.disconnect(_on_online_peer_left)
+
+
+func _setup_online_match() -> void:
+	if multiplayer.is_server():
+		if not NetworkManager.peer_joined.is_connected(_on_online_peer_joined):
+			NetworkManager.peer_joined.connect(_on_online_peer_joined)
+		if not NetworkManager.peer_left.is_connected(_on_online_peer_left):
+			NetworkManager.peer_left.connect(_on_online_peer_left)
+		for peer_id: int in NetworkManager.room_players.keys():
+			_server_spawn_peer(peer_id)
+	else:
+		server_request_spawn.rpc_id(1)
+
+
+func _on_online_peer_joined(peer_id: int) -> void:
+	if multiplayer.is_server():
+		_server_spawn_peer(peer_id)
+
+
+func _on_online_peer_left(peer_id: int) -> void:
+	if multiplayer.is_server():
+		rpc_despawn_player.rpc(peer_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_request_spawn() -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	for existing_id: int in NetworkManager.room_players.keys():
+		var existing_node := PlayerManager.get_player(existing_id) as PlayerController
+		if existing_node != null:
+			var yaw := existing_node.visual_root.rotation.y if existing_node.visual_root != null else 0.0
+			rpc_spawn_player.rpc_id(sender_id, existing_id, existing_node.global_position, yaw)
+	if PlayerManager.get_player(sender_id) == null:
+		_server_spawn_peer(sender_id)
+
+
+func _server_spawn_peer(peer_id: int) -> void:
+	if PlayerManager.get_player(peer_id) != null:
+		return
+	var avoid: Array[Vector3] = []
+	for existing in PlayerManager.get_all_players():
+		if existing is Node3D:
+			avoid.append((existing as Node3D).global_position)
+	var team_id := int(NetworkManager.room_players.get(peer_id, {}).get("team_id", 0))
+	var spawn_xform := get_spawn_transform(team_id, avoid)
+	rpc_spawn_player.rpc(peer_id, spawn_xform.origin, spawn_xform.basis.get_euler().y)
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_spawn_player(peer_id: int, pos: Vector3, yaw: float) -> void:
+	if PlayerManager.get_player(peer_id) != null or player_scene == null:
+		return
+	var player := player_scene.instantiate() as PlayerController
+	if player == null:
+		return
+	player.peer_id = peer_id
+	player.name = "Player_%d" % peer_id
+	player.transform = Transform3D(Basis.IDENTITY, pos)
+	add_child(player)
+	player.apply_spawn_orientation(yaw)
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_despawn_player(peer_id: int) -> void:
+	var node := PlayerManager.get_player(peer_id)
+	if node != null:
+		node.queue_free()
 
 
 func _spawn_offline_bots() -> void:

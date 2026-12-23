@@ -50,6 +50,11 @@ custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 text = "PLAY DUSTYARD (OFFLINE)"
 
+[node name="LobbyButton" type="Button" parent="CenterBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "ONLINE LOBBY"
+
 [node name="QuitButton" type="Button" parent="CenterBox"]
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2

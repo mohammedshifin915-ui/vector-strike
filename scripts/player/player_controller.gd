@@ -1,6 +1,6 @@
 class_name PlayerController
 extends CharacterBody3D
-## Third-person 3D character controller with rigged visual, weapons, and health.
+## Third-person 3D character controller with rigged visual, weapons, health, and ENet sync.
 
 signal jumped
 signal landed
@@ -33,11 +33,21 @@ var _external_jump_requested: bool = false
 var _external_look_yaw: float = 0.0
 var _respawn_timer: float = 0.0
 
+var _net_sync_timer: float = 0.0
+var _net_target_pos: Vector3 = Vector3.ZERO
+var _net_target_vel: Vector3 = Vector3.ZERO
+var _net_target_yaw: float = 0.0
+var _net_on_floor: bool = true
+var _net_is_aiming: bool = false
+var _client_fire_cooldown: float = 0.0
+
 
 func _ready() -> void:
+	_net_target_pos = global_position
 	if health_component != null:
 		health_component.owner_peer_id = peer_id
 		health_component.died.connect(_on_died)
+		health_component.health_changed.connect(_on_server_health_changed)
 
 	if weapon_controller != null and visual_root != null:
 		weapon_controller.bind_socket(visual_root.weapon_socket)
@@ -62,18 +72,24 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _client_fire_cooldown > 0.0:
+		_client_fire_cooldown = maxf(0.0, _client_fire_cooldown - delta)
+
 	if health_component != null and health_component.is_dead:
-		_respawn_timer -= delta
-		if _respawn_timer <= 0.0:
-			_respawn()
+		if _is_authoritative():
+			_respawn_timer -= delta
+			if _respawn_timer <= 0.0:
+				_respawn()
 		return
 
-	if GameStateManager.is_dedicated_server or is_bot:
-		_process_movement(delta, _external_move_input, _external_jump_requested, _external_look_yaw, false)
-		_external_jump_requested = false
+	if is_bot:
+		if _is_authoritative():
+			_process_movement(delta, _external_move_input, _external_jump_requested, _external_look_yaw, false)
+			_external_jump_requested = false
 		return
 
 	if not is_local_controlled():
+		_process_remote_interpolation(delta)
 		return
 
 	var move_input := InputManager.get_move_vector()
@@ -85,10 +101,21 @@ func _physics_process(delta: float) -> void:
 
 	if InputManager.consume_weapon_switch_pressed() and weapon_controller != null:
 		weapon_controller.cycle_weapon()
+		if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+			server_sync_weapon.rpc_id(1, weapon_controller.get_current_slot())
 	if InputManager.consume_reload_pressed() and weapon_controller != null:
 		weapon_controller.start_reload()
+		if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+			server_request_reload.rpc_id(1)
 	if InputManager.is_fire_held():
 		fire_from_camera()
+
+	if multiplayer.has_multiplayer_peer():
+		_net_sync_timer += delta
+		if _net_sync_timer >= (1.0 / float(NetworkProtocol.SNAPSHOT_RATE_HZ)):
+			_net_sync_timer = 0.0
+			var vis_yaw := visual_root.rotation.y if visual_root != null else 0.0
+			rpc_sync_state.rpc(global_position, velocity, vis_yaw, is_on_floor(), is_aiming)
 
 
 func is_local_controlled() -> bool:
@@ -99,19 +126,25 @@ func is_local_controlled() -> bool:
 	return true
 
 
+func _is_authoritative() -> bool:
+	return not multiplayer.has_multiplayer_peer() or multiplayer.is_server()
+
+
+func apply_spawn_orientation(yaw: float) -> void:
+	rotation = Vector3.ZERO
+	_net_target_pos = global_position
+	_net_target_yaw = yaw
+	if visual_root != null:
+		visual_root.rotation.y = yaw
+	if camera_rig != null and is_local_controlled():
+		camera_rig.set_yaw_and_snap(yaw)
+
+
 func set_ai_input(move_input: Vector2, jump_pressed: bool, target_yaw: float) -> void:
 	_external_move_input = move_input.limit_length(1.0)
 	if jump_pressed:
 		_external_jump_requested = true
 	_external_look_yaw = target_yaw
-
-
-func apply_spawn_orientation(yaw: float) -> void:
-	rotation = Vector3.ZERO
-	if visual_root != null:
-		visual_root.rotation.y = yaw
-	if camera_rig != null and is_local_controlled():
-		camera_rig.set_yaw_and_snap(yaw)
 
 
 func fire_from_camera() -> bool:
@@ -140,7 +173,19 @@ func fire_from_camera() -> bool:
 				visual_root.rotation.y = atan2(-ray_dir.x, -ray_dir.z)
 		else:
 			ray_dir = cam_dir
-	return weapon_controller.try_fire(self, peer_id, ray_origin, ray_dir)
+
+	if multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+		if _client_fire_cooldown > 0.0 or weapon_controller.is_reloading() or weapon_controller.get_current_mag() <= 0:
+			return false
+		var w := weapon_controller.get_current_weapon()
+		_client_fire_cooldown = 1.0 / maxf(0.1, w.fire_rate if w != null else 5.0)
+		server_request_fire.rpc_id(1, ray_origin, ray_dir, weapon_controller.get_current_slot())
+		return true
+
+	var fired := weapon_controller.try_fire(self, peer_id, ray_origin, ray_dir)
+	if fired and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		client_on_shot_fired.rpc(weapon_controller.get_current_slot(), weapon_controller.get_last_hit_actor())
+	return fired
 
 
 func fire_at_target(target_pos: Vector3) -> bool:
@@ -151,6 +196,109 @@ func fire_at_target(target_pos: Vector3) -> bool:
 	if visual_root != null:
 		visual_root.rotation.y = atan2(-dir.x, -dir.z)
 	return weapon_controller.try_fire(self, peer_id, origin, dir)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func rpc_sync_state(pos: Vector3, vel: Vector3, vis_yaw: float, on_floor: bool, is_aiming: bool) -> void:
+	if not NetworkProtocol.is_valid_position(pos):
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and sender_id != peer_id:
+		return
+	_net_target_pos = pos
+	_net_target_vel = vel
+	_net_target_yaw = vis_yaw
+	_net_on_floor = on_floor
+	_net_is_aiming = is_aiming
+	if multiplayer.is_server():
+		# Relay authoritative state to other peers.
+		for other_id: int in multiplayer.get_peers():
+			if other_id != sender_id:
+				rpc_sync_state.rpc_id(other_id, pos, vel, vis_yaw, on_floor, is_aiming)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_request_fire(ray_origin: Vector3, ray_dir: Vector3, slot: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id != peer_id:
+		return
+	if health_component != null and health_component.is_dead:
+		return
+	if not ray_origin.is_finite() or not ray_dir.is_finite() or ray_dir.length_squared() < 0.01:
+		return
+	if ray_origin.distance_to(global_position + Vector3(0.0, 1.4, 0.0)) > 3.5:
+		return
+	if weapon_controller == null:
+		return
+	if weapon_controller.get_current_slot() != slot:
+		weapon_controller.switch_weapon(slot)
+	var fired := weapon_controller.try_fire(self, peer_id, ray_origin, ray_dir.normalized())
+	if fired:
+		client_on_shot_fired.rpc(slot, weapon_controller.get_last_hit_actor())
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_on_shot_fired(slot: int, hit_actor: bool) -> void:
+	if weapon_controller != null:
+		if weapon_controller.get_current_slot() != slot:
+			weapon_controller.switch_weapon(slot)
+		weapon_controller.play_remote_shot_fx(hit_actor)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_sync_weapon(slot: int) -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	if weapon_controller != null:
+		weapon_controller.switch_weapon(slot)
+	client_sync_weapon.rpc(slot)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_sync_weapon(slot: int) -> void:
+	if not is_local_controlled() and weapon_controller != null:
+		weapon_controller.switch_weapon(slot)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func server_request_reload() -> void:
+	if not multiplayer.is_server() or multiplayer.get_remote_sender_id() != peer_id:
+		return
+	if weapon_controller != null:
+		weapon_controller.start_reload()
+	client_sync_reload.rpc()
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_sync_reload() -> void:
+	if not is_local_controlled() and weapon_controller != null:
+		weapon_controller.start_reload()
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_sync_health(new_health: float, dead_state: bool, attacker_id: int) -> void:
+	if health_component == null:
+		return
+	health_component.current_health = new_health
+	health_component.health_changed.emit(new_health, health_component.max_health)
+	if dead_state and not health_component.is_dead:
+		health_component.is_dead = true
+		health_component.died.emit(peer_id, attacker_id)
+
+
+@rpc("authority", "call_local", "reliable")
+func client_sync_respawn(pos: Vector3, yaw: float) -> void:
+	velocity = Vector3.ZERO
+	global_position = pos
+	apply_spawn_orientation(yaw)
+	if health_component != null:
+		health_component.reset_health()
+	if weapon_controller != null:
+		weapon_controller.reset_ammo()
+	if visual_root != null:
+		visual_root.reset_alive()
 
 
 func get_sync_state() -> Dictionary:
@@ -171,6 +319,15 @@ func apply_sync_state(state: Dictionary) -> void:
 		velocity = state["velocity"]
 	if state.has("yaw") and visual_root != null:
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, float(state["yaw"]), 0.35)
+
+
+func _process_remote_interpolation(delta: float) -> void:
+	global_position = global_position.lerp(_net_target_pos, clampf(16.0 * delta, 0.0, 1.0))
+	velocity = _net_target_vel
+	if visual_root != null:
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, _net_target_yaw, clampf(16.0 * delta, 0.0, 1.0))
+		var horiz_speed := Vector2(_net_target_vel.x, _net_target_vel.z).length()
+		visual_root.update_locomotion(delta, horiz_speed, move_speed, _net_on_floor, _net_target_vel.y, _net_is_aiming)
 
 
 func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, reference_yaw: float, is_aiming: bool) -> void:
@@ -221,6 +378,15 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 	state_updated.emit(get_sync_state())
 
 
+func get_respawn_remaining() -> float:
+	return maxf(0.0, _respawn_timer)
+
+
+func _on_server_health_changed(current: float, _maximum: float) -> void:
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		client_sync_health.rpc(current, health_component.is_dead, 0)
+
+
 func _on_shot_fired(_hit_actor: bool) -> void:
 	if visual_root != null:
 		visual_root.play_shoot()
@@ -231,33 +397,31 @@ func _on_reload_started(_duration: float) -> void:
 		visual_root.play_reload()
 
 
-func get_respawn_remaining() -> float:
-	return maxf(0.0, _respawn_timer)
-
-
-func _on_died(_victim_id: int, _attacker_id: int) -> void:
+func _on_died(_victim_id: int, attacker_id: int) -> void:
 	velocity = Vector3.ZERO
 	_respawn_timer = health_component.respawn_delay if health_component != null else 3.0
 	if is_local_controlled():
 		InputManager.reset_inputs()
 	if visual_root != null:
 		visual_root.play_death()
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		client_sync_health.rpc(0.0, true, attacker_id)
 
 
 func _respawn() -> void:
-	velocity = Vector3.ZERO
 	var arena := get_tree().current_scene
+	var pos := global_position
+	var yaw := 0.0
 	if arena != null and arena.has_method("get_spawn_transform"):
 		var avoid: Array[Vector3] = []
 		for other in PlayerManager.get_all_players():
 			if other != self and other is Node3D:
 				avoid.append((other as Node3D).global_position)
 		var spawn_xform: Transform3D = arena.call("get_spawn_transform", 0, avoid)
-		global_position = spawn_xform.origin
-		apply_spawn_orientation(spawn_xform.basis.get_euler().y)
-	if health_component != null:
-		health_component.reset_health()
-	if weapon_controller != null:
-		weapon_controller.reset_ammo()
-	if visual_root != null:
-		visual_root.reset_alive()
+		pos = spawn_xform.origin
+		yaw = spawn_xform.basis.get_euler().y
+
+	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+		client_sync_respawn.rpc(pos, yaw)
+	else:
+		client_sync_respawn(pos, yaw)
