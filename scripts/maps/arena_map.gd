@@ -13,6 +13,7 @@ const MatchManagerScript := preload("res://scripts/game_modes/match_manager.gd")
 @export var bot_scene: PackedScene
 @export var offline_bot_count: int = 12
 @export var spawn_local_player_on_ready: bool = true
+@export var bot_waypoints: Array[Vector3] = []
 
 @onready var spawn_container: Node3D = get_node_or_null("SpawnPoints")
 
@@ -179,6 +180,8 @@ func _spawn_offline_bots() -> void:
 		add_child(bot)
 		var bot_ctrl := bot.get_node_or_null("BotController") as BotController
 		if bot_ctrl != null:
+			if not bot_waypoints.is_empty():
+				bot_ctrl.waypoints = bot_waypoints.duplicate()
 			bot_ctrl.apply_config(BotConfig.create_preset(diff))
 		bot.apply_spawn_orientation(spawn_xform.basis.get_euler().y)
 		_register_actor_for_match(bot, "Bot #%d" % (i + 1))
