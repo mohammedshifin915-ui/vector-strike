@@ -452,6 +452,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28, 0, 14)
 [node name="FlankCrateEast" parent="NavigationRegion3D/CentralYard" instance=ExtResource("13_crate")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, -10)
 
+[node name="CentralGantryBeam" type="MeshInstance3D" parent="NavigationRegion3D/CentralYard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.2, 2)
+material_override = ExtResource("9_steel")
+mesh = SubResource("BoxMesh_overpass")
+visibility_range_end = 110.0
+
 [node name="GeneratorStation" type="Node3D" parent="NavigationRegion3D"]
 
 [node name="Generator_01" parent="NavigationRegion3D/GeneratorStation" instance=ExtResource("14_gen")]

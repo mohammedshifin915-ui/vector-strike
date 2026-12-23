@@ -200,7 +200,7 @@ func fire_at_target(target_pos: Vector3) -> bool:
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func rpc_sync_state(pos: Vector3, vel: Vector3, vis_yaw: float, on_floor: bool, is_aiming: bool) -> void:
-	if not NetworkProtocol.is_valid_position(pos):
+	if not NetworkProtocol.is_valid_position(pos, 140.0) or not vel.is_finite() or not is_finite(vis_yaw):
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
 	if multiplayer.is_server() and sender_id != peer_id:
@@ -231,6 +231,8 @@ func server_request_fire(ray_origin: Vector3, ray_dir: Vector3, slot: int) -> vo
 	if ray_origin.distance_to(global_position + Vector3(0.0, 1.4, 0.0)) > 3.5:
 		return
 	if weapon_controller == null:
+		return
+	if slot < 0 or slot >= weapon_controller.weapon_loadout.size():
 		return
 	if weapon_controller.get_current_slot() != slot:
 		weapon_controller.switch_weapon(slot)

@@ -85,9 +85,11 @@ func _on_back_pressed() -> void:
 	await SceneManager.change_scene(MAIN_MENU_SCENE)
 
 
-func _on_connection_state_changed(_new_state: NetworkManager.ConnectionState, detail: String) -> void:
+func _on_connection_state_changed(new_state: NetworkManager.ConnectionState, detail: String) -> void:
 	if status_label != null:
-		status_label.text = "Status: %s" % detail
+		var msg := detail if NetworkManager.last_error.is_empty() else NetworkManager.last_error
+		status_label.text = "Status: %s" % msg
+		status_label.modulate = Color(1.0, 0.42, 0.38) if new_state == NetworkManager.ConnectionState.ERROR else Color.WHITE
 	_refresh_ui()
 
 
