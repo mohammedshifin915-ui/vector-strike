@@ -22,12 +22,15 @@ const DEFAULTS := {
 		"preset": "medium",
 		"target_fps": 60,
 		"render_scale": 0.85,
+		"shadow_quality": "low",
 		"shadows_enabled": true,
 	},
 	"audio": {
 		"master_volume": 0.85,
 		"sfx_volume": 1.0,
 		"music_volume": 0.65,
+		"music_enabled": true,
+		"sfx_enabled": true,
 	},
 	"network": {
 		"preferred_region": "eu-west",

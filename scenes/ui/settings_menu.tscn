@@ -1,0 +1,227 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/settings_menu.gd" id="1_settings"]
+
+[node name="SettingsMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_settings")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.1, 0.14, 1)
+
+[node name="RootMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 24
+
+[node name="VBox" type="VBoxContainer" parent="RootMargin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="HeaderRow" type="HBoxContainer" parent="RootMargin/VBox"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="RootMargin/VBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "SETTINGS"
+
+[node name="StatusLabel" type="Label" parent="RootMargin/VBox/HeaderRow"]
+layout_mode = 2
+text = "SAVED"
+horizontal_alignment = 2
+
+[node name="ScrollContainer" type="ScrollContainer" parent="RootMargin/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SectionsRow" type="HBoxContainer" parent="RootMargin/VBox/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="AudioPanel" type="PanelContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="AudioVBox" type="VBoxContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="AudioTitle" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox"]
+layout_mode = 2
+text = "AUDIO SETTINGS"
+
+[node name="MasterRow" type="HBoxContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/MasterRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "Master Volume"
+
+[node name="MasterSlider" type="HSlider" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/MasterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 0.85
+
+[node name="MasterVal" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/MasterRow"]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+text = "85%"
+horizontal_alignment = 2
+
+[node name="MusicRow" type="HBoxContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/MusicRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "Music Volume"
+
+[node name="MusicSlider" type="HSlider" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/MusicRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 0.65
+
+[node name="MusicVal" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/MusicRow"]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+text = "65%"
+horizontal_alignment = 2
+
+[node name="SfxRow" type="HBoxContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/SfxRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "SFX Volume"
+
+[node name="SfxSlider" type="HSlider" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/SfxRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 1.0
+
+[node name="SfxVal" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/SfxRow"]
+custom_minimum_size = Vector2(52, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+
+[node name="MusicToggle" type="CheckButton" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+button_pressed = true
+text = "Music Enabled"
+
+[node name="SfxToggle" type="CheckButton" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+button_pressed = true
+text = "SFX Enabled"
+
+[node name="GraphicsPanel" type="PanelContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="GraphicsVBox" type="VBoxContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="GraphicsTitle" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox"]
+layout_mode = 2
+text = "GRAPHICS SETTINGS"
+
+[node name="PresetRow" type="HBoxContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/PresetRow"]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "Graphics Quality"
+
+[node name="QualityOption" type="OptionButton" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/PresetRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ShadowQualityRow" type="HBoxContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/ShadowQualityRow"]
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "Shadow Quality"
+
+[node name="ShadowQualityOption" type="OptionButton" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/ShadowQualityRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ShadowsToggle" type="CheckButton" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+button_pressed = true
+text = "Real-time Shadows"
+
+[node name="ApplyGraphicsButton" type="Button" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "APPLY GRAPHICS"
+
+[node name="FooterRow" type="HBoxContainer" parent="RootMargin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BackButton" type="Button" parent="RootMargin/VBox/FooterRow"]
+custom_minimum_size = Vector2(160, 52)
+layout_mode = 2
+text = "BACK"
+
+[node name="Spacer" type="Control" parent="RootMargin/VBox/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ResetButton" type="Button" parent="RootMargin/VBox/FooterRow"]
+custom_minimum_size = Vector2(200, 52)
+layout_mode = 2
+text = "RESET TO DEFAULT"

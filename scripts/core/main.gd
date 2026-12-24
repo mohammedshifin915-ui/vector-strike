@@ -2,6 +2,7 @@ extends Node
 ## Main entry point routing between dedicated server mode and Android/Desktop client.
 
 const ARENA_SCENE_PATH := "res://scenes/maps/dustyard/dustyard.tscn"
+const MAIN_MENU_SCENE_PATH := "res://scenes/ui/main_menu.tscn"
 const SupabaseServerReporterScript := preload("res://scripts/networking/supabase_server_reporter.gd")
 
 var _server_reporter: Node
@@ -52,9 +53,9 @@ func _boot_dedicated_server() -> void:
 
 
 func _boot_client() -> void:
-	GameStateManager.transition_to(GameStateManager.State.PLAYING_OFFLINE)
+	GameStateManager.transition_to(GameStateManager.State.MAIN_MENU)
 	await get_tree().process_frame
-	await SceneManager.change_scene(ARENA_SCENE_PATH)
+	await SceneManager.change_scene(MAIN_MENU_SCENE_PATH)
 
 
 func _parse_int_arg(prefix: String, fallback: int) -> int:
