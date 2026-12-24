@@ -15,6 +15,8 @@ const UI_SFX_PATHS := {
 	"toggle_on": "res://assets/audio/ui/ui_toggle_on.wav",
 	"toggle_off": "res://assets/audio/ui/ui_toggle_off.wav",
 	"slider": "res://assets/audio/ui/ui_slider.wav",
+	"map_select": "res://assets/audio/ui/ui_map_select.wav",
+	"char_select": "res://assets/audio/ui/ui_char_select.wav",
 	"confirm": "res://assets/audio/ui/ui_confirm.wav",
 	"error": "res://assets/audio/ui/ui_error.wav",
 }
@@ -212,8 +214,16 @@ func _bind_menu_node_recursive(node: Node) -> void:
 func _classify_menu_button(btn: Button) -> String:
 	var n := btn.name.to_lower()
 	var t := btn.text.to_lower()
+	var p := btn.get_parent()
+	var pname := p.name.to_lower() if p != null else ""
 	if n.contains("back") or n.contains("cancel") or n.contains("quit") or n.contains("exit") or t.contains("back") or t.contains("cancel") or t.contains("quit"):
 		return "back"
+	if pname == "charbuttonsrow":
+		return "char_select"
+	if n.contains("select") and btn.get_parent() != null and btn.get_parent().get_parent() != null and btn.get_parent().get_parent().name.to_lower().contains("card"):
+		var card_name := btn.get_parent().get_parent().name.to_lower()
+		if not card_name.contains("tdm") and not card_name.contains("ffa"):
+			return "map_select"
 	if n.contains("save") or n.contains("apply") or n.contains("start") or n.contains("create") or n.contains("join") or n.contains("play") or n.contains("confirm") or t.contains("save") or t.contains("apply") or t.contains("start") or t.contains("ready"):
 		return "confirm"
 	if n.contains("character") or n.contains("lobby") or n.contains("settings"):

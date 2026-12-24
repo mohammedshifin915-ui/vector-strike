@@ -23,8 +23,8 @@ func _ready() -> void:
 	else:
 		AudioManager._init_ui_sfx()
 
-	# 1. Verify all 8 UI WAV assets loaded
-	for key: String in ["tap", "nav", "back", "toggle_on", "toggle_off", "slider", "confirm", "error"]:
+	# 1. Verify all 10 cinematic UI WAV assets loaded
+	for key: String in ["tap", "nav", "back", "toggle_on", "toggle_off", "slider", "map_select", "char_select", "confirm", "error"]:
 		_assert(AudioManager._ui_streams.has(key) and AudioManager._ui_streams[key] != null, "Missing UI SFX stream '%s'" % key)
 
 	# 2. Verify playback, debounce, and SFX mute
@@ -92,12 +92,28 @@ func _ready() -> void:
 	b_save.name = "SaveButton"
 	var b_set := Button.new()
 	b_set.name = "SettingsButton"
+	var char_row := GridContainer.new()
+	char_row.name = "CharButtonsRow"
+	var b_char := Button.new()
+	b_char.name = "CharOp"
+	char_row.add_child(b_char)
+	var card := PanelContainer.new()
+	card.name = "DustyardCard"
+	var cvbox := VBoxContainer.new()
+	var b_map := Button.new()
+	b_map.name = "SelectButton"
+	cvbox.add_child(b_map)
+	card.add_child(cvbox)
 	_assert(AudioManager._classify_menu_button(b_back) == "back", "BackButton classification mismatch")
 	_assert(AudioManager._classify_menu_button(b_save) == "confirm", "SaveButton classification mismatch")
 	_assert(AudioManager._classify_menu_button(b_set) == "nav", "SettingsButton classification mismatch")
+	_assert(AudioManager._classify_menu_button(b_char) == "char_select", "CharButtonsRow button should classify as char_select")
+	_assert(AudioManager._classify_menu_button(b_map) == "map_select", "Map card SelectButton should classify as map_select")
 	b_back.free()
 	b_save.free()
 	b_set.free()
+	char_row.free()
+	card.free()
 
 	ConfigManager.set_value("audio", "sfx_enabled", prev_sfx, false)
 	GameStateManager.is_dedicated_server = prev_ds
