@@ -69,20 +69,22 @@ func _ready() -> void:
 	_assert(map_fog_colors["arena_01"] != map_fog_colors["arena_02"], "Dustyard and Snow Base should have distinct atmosphere colors")
 	_assert(map_fog_colors["arena_03"] != map_fog_colors["arena_04"], "City Arena and Military Base should have distinct atmosphere colors")
 
-	# 2. Thermal protection & hysteresis test
-	ConfigManager.set_value("graphics", "preset", "high", false)
-	GraphicsSettings.reset_thermal_state()
-	GraphicsSettings.thermal_step_down_sec = 0.25
-	GraphicsSettings.thermal_cooldown_sec = 0.40
-	for _i in range(15):
-		GraphicsSettings.record_frame_sample(0.06) # ~16.6 FPS -> triggers step-down
-	_assert(GraphicsSettings.thermal_tier >= 1, "Thermal protection should step down on sustained low FPS")
-	_assert(GraphicsSettings.get_effective_preset() != "high", "Effective preset should drop below high under thermal load")
-
-	for _i in range(90):
-		GraphicsSettings.record_frame_sample(0.016) # ~62 FPS -> triggers gradual cooldown recovery
-	_assert(GraphicsSettings.thermal_tier == 0, "Thermal tier should recover after sustained stable FPS")
-	_assert(GraphicsSettings.get_effective_preset() == "high", "Effective preset should restore to high after cooldown")
+	# 2. Verify NO automatic preset switching under sustained FPS drops (Phase 5.15.1)
+	for preset_check: String in ["low", "medium", "high"]:
+		ConfigManager.set_value("graphics", "preset", preset_check, false)
+		GraphicsSettings.reset_thermal_state()
+		GraphicsSettings.warning_trigger_sec = 0.25
+		GraphicsSettings.warning_clear_sec = 0.40
+		var locked_scale := get_viewport().scaling_3d_scale
+		for _i in range(20):
+			GraphicsSettings.record_frame_sample(0.06) # ~16.6 FPS
+		_assert(GraphicsSettings.get_effective_preset() == preset_check, "%s: preset must NOT auto-switch during FPS drops" % preset_check)
+		_assert(absf(get_viewport().scaling_3d_scale - locked_scale) < 0.001, "%s: render_scale must NOT change mid-match" % preset_check)
+		if preset_check != "low":
+			_assert(GraphicsSettings.thermal_warning_active, "%s: advisory thermal warning should activate on sustained low FPS" % preset_check)
+		for _i in range(90):
+			GraphicsSettings.record_frame_sample(0.016)
+		_assert(not GraphicsSettings.thermal_warning_active, "%s: advisory warning should clear when FPS stabilizes" % preset_check)
 	GraphicsSettings.reset_thermal_state()
 
 	# 3. SettingsMenu UI & persistence

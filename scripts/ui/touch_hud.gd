@@ -178,6 +178,8 @@ func _ready() -> void:
 
 	GameStateManager.pause_toggled.connect(_on_pause_toggled)
 	PlayerManager.player_registered.connect(_on_player_registered)
+	if GraphicsSettings != null and not GraphicsSettings.thermal_warning_changed.is_connected(_on_thermal_warning_changed):
+		GraphicsSettings.thermal_warning_changed.connect(_on_thermal_warning_changed)
 	var existing := PlayerManager.get_local_player()
 	if existing is PlayerController:
 		_bind_player(existing as PlayerController)
@@ -188,6 +190,8 @@ func _exit_tree() -> void:
 		GameStateManager.pause_toggled.disconnect(_on_pause_toggled)
 	if PlayerManager.player_registered.is_connected(_on_player_registered):
 		PlayerManager.player_registered.disconnect(_on_player_registered)
+	if GraphicsSettings != null and GraphicsSettings.thermal_warning_changed.is_connected(_on_thermal_warning_changed):
+		GraphicsSettings.thermal_warning_changed.disconnect(_on_thermal_warning_changed)
 	if get_viewport() != null and get_viewport().size_changed.is_connected(_apply_hud_layout):
 		get_viewport().size_changed.disconnect(_apply_hud_layout)
 	InputManager.reset_inputs()
@@ -347,6 +351,13 @@ func _process(delta: float) -> void:
 	if death_overlay != null and death_overlay.visible and _bound_player != null and respawn_label != null:
 		var rem := _bound_player.get_respawn_remaining()
 		respawn_label.text = "Respawning in %.1fs..." % rem
+
+
+func _on_thermal_warning_changed(active: bool, msg: String) -> void:
+	if active and kill_feed_label != null and not msg.is_empty():
+		kill_feed_label.text = msg
+		kill_feed_label.visible = true
+		_kill_feed_timer = 3.5
 
 
 func _on_player_registered(_peer_id: int, player_node: Node) -> void:

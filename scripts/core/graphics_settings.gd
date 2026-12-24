@@ -1,10 +1,9 @@
 extends Node
 ## Applies scalable Android-friendly rendering, smart per-map environment scaling,
-## and conservative thermal-safe FPS/frame-time protection.
+## and non-disruptive FPS/thermal advisory monitoring.
+## Player-selected presets (LOW / MEDIUM / HIGH) NEVER switch automatically during gameplay.
 
-signal thermal_state_changed(tier: int, effective_preset: String)
-
-const PRESET_ORDER := ["low", "medium", "high"]
+signal thermal_warning_changed(active: bool, message: String)
 
 const PRESETS := {
 	"low": {
@@ -70,15 +69,15 @@ const MAP_ENV_PROFILES := {
 	},
 }
 
-## Thermal protection state (0 = nominal, 1 = elevated, 2 = critical)
-var thermal_tier: int = 0
-var thermal_step_down_sec: float = 4.0
-var thermal_cooldown_sec: float = 12.0
+## Advisory monitoring state (never alters active graphics preset or render scale)
+var thermal_warning_active: bool = false
+var current_avg_fps: float = 60.0
+var warning_trigger_sec: float = 6.0
+var warning_clear_sec: float = 10.0
 
 var _frame_samples: Array[float] = []
 var _unhealthy_accum: float = 0.0
 var _healthy_accum: float = 0.0
-var _last_effective_preset: String = "medium"
 
 
 func _ready() -> void:
@@ -101,7 +100,8 @@ func _process(delta: float) -> void:
 	record_frame_sample(delta)
 
 
-## Records a frame delta for thermal/FPS hysteresis protection (also callable in tests).
+## Monitors FPS/frame-time in the background for advisory warnings only.
+## Never switches presets, render scale, or shadow quality during gameplay.
 func record_frame_sample(delta: float) -> void:
 	_frame_samples.append(delta)
 	if _frame_samples.size() > 30:
@@ -112,37 +112,32 @@ func record_frame_sample(delta: float) -> void:
 	var total := 0.0
 	for s: float in _frame_samples:
 		total += s
-	var avg_fps := float(_frame_samples.size()) / maxf(0.001, total)
+	current_avg_fps = float(_frame_samples.size()) / maxf(0.001, total)
 
-	var effective := get_effective_preset()
-	var target_fps := float(PRESETS[effective]["target_fps"])
+	var preset_key := get_configured_preset()
+	var target_fps := float(PRESETS[preset_key]["target_fps"])
 
-	if avg_fps < target_fps * 0.78:
+	if preset_key != "low" and current_avg_fps < target_fps * 0.72:
 		_unhealthy_accum += delta
 		_healthy_accum = 0.0
-		if _unhealthy_accum >= thermal_step_down_sec and thermal_tier < 2:
-			thermal_tier += 1
-			_unhealthy_accum = 0.0
-			apply_from_config()
-			thermal_state_changed.emit(thermal_tier, get_effective_preset())
-	elif avg_fps >= target_fps * 0.94:
+		if _unhealthy_accum >= warning_trigger_sec and not thermal_warning_active:
+			thermal_warning_active = true
+			thermal_warning_changed.emit(true, "High load detected — consider lowering Graphics Preset in Settings")
+	elif current_avg_fps >= target_fps * 0.90:
 		_healthy_accum += delta
 		_unhealthy_accum = 0.0
-		if _healthy_accum >= thermal_cooldown_sec and thermal_tier > 0:
-			thermal_tier -= 1
-			_healthy_accum = 0.0
-			apply_from_config()
-			thermal_state_changed.emit(thermal_tier, get_effective_preset())
+		if _healthy_accum >= warning_clear_sec and thermal_warning_active:
+			thermal_warning_active = false
+			thermal_warning_changed.emit(false, "")
 	else:
 		_unhealthy_accum = maxf(0.0, _unhealthy_accum - delta * 0.5)
 
 
 func reset_thermal_state() -> void:
-	thermal_tier = 0
+	thermal_warning_active = false
 	_frame_samples.clear()
 	_unhealthy_accum = 0.0
 	_healthy_accum = 0.0
-	apply_from_config()
 
 
 func get_configured_preset() -> String:
@@ -150,22 +145,18 @@ func get_configured_preset() -> String:
 	return key if PRESETS.has(key) else "medium"
 
 
+## Always returns the user's configured preset (no automatic switching).
 func get_effective_preset() -> String:
-	var idx := PRESET_ORDER.find(get_configured_preset())
-	if idx < 0:
-		idx = 1
-	idx = maxi(0, idx - thermal_tier)
-	return PRESET_ORDER[idx]
+	return get_configured_preset()
 
 
 func apply_from_config() -> void:
-	var effective := get_effective_preset()
-	_last_effective_preset = effective
-	apply_preset(effective)
+	var preset_key := get_configured_preset()
+	apply_preset(preset_key)
 	apply_shadows_from_config()
 	var scene_root := get_tree().current_scene if get_tree() != null else null
 	if scene_root != null:
-		apply_map_graphics(scene_root, effective)
+		apply_map_graphics(scene_root, preset_key)
 
 
 func apply_preset(preset_name: String) -> void:
@@ -174,7 +165,7 @@ func apply_preset(preset_name: String) -> void:
 		key = "medium"
 
 	var cfg: Dictionary = PRESETS[key]
-	# Never exceed conservative 60 FPS cap on Android / client.
+	# Conservative FPS cap (never unlimited or 120 FPS).
 	var target_fps := mini(60, int(cfg["target_fps"]))
 	if DisplayServer.get_name() != "headless":
 		Engine.max_fps = target_fps
@@ -189,11 +180,11 @@ func apply_preset(preset_name: String) -> void:
 func apply_shadows_from_config() -> void:
 	if GameStateManager.is_dedicated_server:
 		return
-	var effective := get_effective_preset()
-	var cfg: Dictionary = PRESETS[effective]
+	var preset_key := get_configured_preset()
+	var cfg: Dictionary = PRESETS[preset_key]
 	var shadows_enabled := bool(ConfigManager.get_value("graphics", "shadows_enabled", true))
 	var shadow_quality := str(ConfigManager.get_value("graphics", "shadow_quality", "low")).to_lower()
-	var active := shadows_enabled and shadow_quality != "off" and effective != "low"
+	var active := shadows_enabled and shadow_quality != "off" and preset_key != "low"
 
 	var atlas_size := int(cfg["shadow_atlas"])
 	if shadow_quality == "low":
@@ -205,13 +196,13 @@ func apply_shadows_from_config() -> void:
 
 	var scene_root := get_tree().current_scene if get_tree() != null else null
 	if scene_root != null:
-		_apply_shadows_recursive(scene_root, active, shadow_quality if effective == "high" else "low")
+		_apply_shadows_recursive(scene_root, active, shadow_quality if preset_key == "high" else "low")
 
 
 func apply_map_graphics(scene_root: Node, preset_name: String = "") -> void:
 	if scene_root == null or GameStateManager.is_dedicated_server:
 		return
-	var key := preset_name.to_lower() if not preset_name.is_empty() else get_effective_preset()
+	var key := preset_name.to_lower() if not preset_name.is_empty() else get_configured_preset()
 	if not PRESETS.has(key):
 		key = "medium"
 	var cfg: Dictionary = PRESETS[key]
@@ -267,6 +258,7 @@ func _apply_shadows_recursive(node: Node, active: bool, shadow_quality: String) 
 
 
 func _on_scene_changed(scene_root: Node) -> void:
+	reset_thermal_state()
 	apply_from_config()
 	if scene_root != null:
 		apply_map_graphics(scene_root)
