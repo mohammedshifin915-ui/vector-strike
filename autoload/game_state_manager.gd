@@ -18,6 +18,7 @@ signal pause_toggled(is_paused: bool)
 var current_state: State = State.BOOT
 var previous_state: State = State.BOOT
 var is_dedicated_server: bool = false
+var splash_shown: bool = false
 var selected_map_id: String = "arena_01"
 var match_settings: Dictionary = {
 	"game_mode": NetworkProtocol.GameMode.DEATHMATCH,

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 256" width="1024" height="256">
+  <defs>
+    <linearGradient id="wmSteel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F2F6FC"/>
+      <stop offset="50%" stop-color="#B0BAC9"/>
+      <stop offset="100%" stop-color="#5B6575"/>
+    </linearGradient>
+    <linearGradient id="wmRed" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#C8141C"/>
+      <stop offset="50%" stop-color="#FF343D"/>
+      <stop offset="100%" stop-color="#C8141C"/>
+    </linearGradient>
+  </defs>
+
+  <!-- VECTOR (Upper Bold Geometric Tactical Type, centered at x=512) -->
+  <g transform="translate(44,0)">
+  <g fill="url(#wmSteel)" stroke="#1A2029" stroke-width="2">
+    <!-- V -->
+    <polygon points="152,44 182,44 206,118 230,44 260,44 218,144 194,144"/>
+    <!-- E -->
+    <polygon points="278,44 358,44 358,66 304,66 304,84 348,84 348,104 304,104 304,122 358,122 358,144 278,144"/>
+    <!-- C -->
+    <polygon points="380,58 394,44 460,44 460,68 406,68 406,120 460,120 460,144 394,144 380,130"/>
+    <!-- T -->
+    <polygon points="478,44 568,44 568,66 536,66 536,144 510,144 510,66 478,66"/>
+    <!-- O -->
+    <path d="M598,44 L662,44 L676,58 L676,130 L662,144 L598,144 L584,130 L584,58 Z M610,68 L610,120 L650,120 L650,68 Z" fill-rule="evenodd"/>
+    <!-- R -->
+    <path d="M698,44 L768,44 L782,58 L782,92 L768,104 L748,104 L784,144 L752,144 L724,106 L724,144 L698,144 Z M724,66 L724,86 L756,86 L756,66 Z" fill-rule="evenodd"/>
+  </g>
+
+  <!-- Tactical Divider Bar -->
+  <polygon points="152,162 872,162 856,172 168,172" fill="url(#wmRed)"/>
+  </g>
+
+  <!-- STRIKE (Lower Precision Tracked Type, centered at x=512) -->
+  <g transform="translate(26,0)">
+  <g fill="#E6ECF5">
+    <!-- S -->
+    <polygon points="270,186 322,186 322,198 282,198 282,206 314,206 324,214 324,228 314,236 268,236 268,224 310,224 310,216 278,216 268,208 268,194"/>
+    <!-- T -->
+    <polygon points="348,186 406,186 406,198 384,198 384,236 370,236 370,198 348,198"/>
+    <!-- R -->
+    <path d="M430,186 L478,186 L486,194 L486,210 L478,216 L464,216 L488,236 L470,236 L450,216 L444,216 L444,236 L430,236 Z M444,198 L444,206 L472,206 L472,198 Z" fill-rule="evenodd"/>
+    <!-- I -->
+    <rect x="514" y="186" width="16" height="50"/>
+    <!-- K -->
+    <polygon points="560,186 574,186 574,208 602,186 620,186 590,211 622,236 602,236 574,214 574,236 560,236"/>
+    <!-- E -->
+    <polygon points="646,186 704,186 704,198 660,198 660,205 696,205 696,216 660,216 660,224 704,224 704,236 646,236"/>
+  </g>
+
+  <!-- Accent Side Brackets -->
+  <rect x="218" y="206" width="28" height="6" fill="#E01922"/>
+  <rect x="728" y="206" width="28" height="6" fill="#E01922"/>
+  </g>
+</svg>

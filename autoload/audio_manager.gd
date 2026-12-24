@@ -148,6 +148,9 @@ func _on_scene_changed(scene_root: Node) -> void:
 	if path.begins_with("res://scenes/maps/"):
 		_in_gameplay = true
 		stop_music()
+	elif path == "res://scenes/ui/splash_screen.tscn":
+		_in_gameplay = false
+		stop_music()
 	elif path.begins_with("res://scenes/ui/"):
 		_in_gameplay = false
 		ensure_menu_music(true)

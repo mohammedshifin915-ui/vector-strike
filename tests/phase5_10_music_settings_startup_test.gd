@@ -20,6 +20,7 @@ func _ready() -> void:
 func _run() -> void:
 	var prev_ds := GameStateManager.is_dedicated_server
 	GameStateManager.is_dedicated_server = false
+	GameStateManager.splash_shown = true
 
 	# Re-init AudioManager & GraphicsSettings if launched in headless mode where _ready skipped
 	if AudioManager.get_music_player() == null:
