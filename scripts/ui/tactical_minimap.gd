@@ -226,8 +226,12 @@ func _draw() -> void:
 			draw_arc(ppos, pulse_r, 0.0, TAU, 16, Color(1.0, 0.28, 0.24, alpha * 0.75), 1.5)
 			draw_circle(ppos, 3.6, Color(1.0, 0.20, 0.20, alpha))
 
-	# 4. Outer tactical radar bezel
-	draw_arc(center, radius, 0.0, TAU, 48, Color(0.65, 0.74, 0.84, 0.75), 2.0)
+	# 4. Outer tactical radar bezel (gunmetal + brushed steel + crimson N/S/E/W ticks)
+	draw_arc(center, radius, 0.0, TAU, 48, Color(0.56, 0.65, 0.75, 0.82), 2.2)
+	draw_arc(center, radius - 2.5, 0.0, TAU, 48, Color(0.86, 0.18, 0.22, 0.42), 1.0)
+	for a: float in [0.0, PI * 0.5, PI, PI * 1.5]:
+		var d := Vector2(cos(a), sin(a))
+		draw_line(center + d * (radius - 5.0), center + d * radius, Color(0.86, 0.18, 0.22, 0.75) if a == -PI * 0.5 or a == 0.0 else Color(0.60, 0.70, 0.80, 0.55), 1.8)
 
 	# 5. Player FOV cone & directional arrow at radar center
 	var dir_v := Vector2(sin(_smooth_yaw), -cos(_smooth_yaw))

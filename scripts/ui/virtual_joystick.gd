@@ -6,9 +6,9 @@ signal vector_changed(direction: Vector2)
 
 @export var max_radius: float = 68.0
 @export var knob_radius: float = 28.0
-@export var base_color: Color = Color(0.08, 0.14, 0.22, 0.45)
-@export var ring_color: Color = Color(0.18, 0.78, 0.95, 0.65)
-@export var knob_color: Color = Color(0.22, 0.88, 1.0, 0.85)
+@export var base_color: Color = Color(0.06, 0.08, 0.11, 0.56)
+@export var ring_color: Color = Color(0.52, 0.62, 0.72, 0.72)
+@export var knob_color: Color = Color(0.82, 0.88, 0.94, 0.88)
 
 var _touch_index: int = -1
 var _current_vector: Vector2 = Vector2.ZERO
@@ -94,6 +94,13 @@ func _reset_stick() -> void:
 
 func _draw() -> void:
 	var center := _base_center if _base_center != Vector2.ZERO else size * 0.5
+	var active := _touch_index != -1
 	draw_circle(center, max_radius, base_color)
-	draw_arc(center, max_radius, 0.0, TAU, 40, ring_color, 2.5, true)
-	draw_circle(center + _knob_offset, knob_radius, knob_color)
+	draw_circle(center, max_radius * 0.52, Color(0.12, 0.16, 0.22, 0.28))
+	draw_arc(center, max_radius, 0.0, TAU, 44, Color(0.88, 0.20, 0.24, 0.88) if active else ring_color, 2.5, true)
+	for a: float in [0.0, PI * 0.5, PI, PI * 1.5]:
+		var d := Vector2(cos(a), sin(a))
+		draw_line(center + d * (max_radius - 6.0), center + d * max_radius, Color(0.75, 0.82, 0.90, 0.55), 1.5)
+	draw_circle(center + _knob_offset, knob_radius, Color(0.92, 0.95, 0.98, 0.92) if active else knob_color)
+	draw_arc(center + _knob_offset, knob_radius, 0.0, TAU, 28, Color(0.88, 0.20, 0.24, 0.85) if active else Color(0.28, 0.35, 0.44, 0.75), 2.0, true)
+	draw_circle(center + _knob_offset, 4.5, Color(0.88, 0.20, 0.24, 0.92) if active else Color(0.38, 0.46, 0.56, 0.75))

@@ -60,4 +60,5 @@ func _draw() -> void:
 		var local_y := -to_atk.dot(fwd) # -1 is UP (ahead), +1 is DOWN (behind)
 		var angle := atan2(local_y, local_x)
 		var alpha := clampf(1.0 - (float(ind["age"]) / display_duration), 0.0, 1.0)
-		draw_arc(center, arc_radius, angle - 0.36, angle + 0.36, 16, Color(0.96, 0.16, 0.16, alpha * 0.90), 5.0)
+		draw_arc(center, arc_radius, angle - 0.36, angle + 0.36, 16, Color(0.96, 0.16, 0.18, alpha * 0.92), 5.5)
+		draw_arc(center, arc_radius - 5.0, angle - 0.24, angle + 0.24, 12, Color(1.0, 0.42, 0.40, alpha * 0.55), 2.0)

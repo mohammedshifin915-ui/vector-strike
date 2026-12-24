@@ -73,6 +73,11 @@ var _damage_flash_timer: float = 0.0
 var _kill_feed_timer: float = 0.0
 var _match_elapsed: float = 0.0
 var _score: int = 0
+var _target_health: float = 100.0
+var _max_health: float = 100.0
+var _display_health: float = 100.0
+var _hp_fill_style: StyleBoxFlat
+var _weapon_switch_flash: float = 0.0
 
 var _layout_data: Dictionary = {}
 var _pre_edit_layout: Dictionary = {}
@@ -195,14 +200,14 @@ func _on_fire_button_gui_input(event: InputEvent) -> void:
 
 func _apply_tactical_button_styles() -> void:
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.08, 0.11, 0.15, 0.62)
-	normal.border_color = Color(0.55, 0.66, 0.78, 0.55)
+	normal.bg_color = Color(0.075, 0.095, 0.13, 0.72)
+	normal.border_color = Color(0.46, 0.55, 0.66, 0.72)
 	normal.set_border_width_all(2)
 	normal.set_corner_radius_all(18)
 
 	var pressed := StyleBoxFlat.new()
-	pressed.bg_color = Color(0.95, 0.62, 0.15, 0.78)
-	pressed.border_color = Color(1.0, 0.85, 0.45, 0.95)
+	pressed.bg_color = Color(0.84, 0.16, 0.20, 0.85)
+	pressed.border_color = Color(1.0, 0.36, 0.38, 0.98)
 	pressed.set_border_width_all(2)
 	pressed.set_corner_radius_all(18)
 
@@ -213,6 +218,52 @@ func _apply_tactical_button_styles() -> void:
 		b.add_theme_stylebox_override("normal", normal)
 		b.add_theme_stylebox_override("hover", normal)
 		b.add_theme_stylebox_override("pressed", pressed)
+
+	# Gunmetal + crimson tactical health bar
+	if hp_bar != null:
+		var hp_bg := StyleBoxFlat.new()
+		hp_bg.bg_color = Color(0.055, 0.075, 0.105, 0.86)
+		hp_bg.border_color = Color(0.32, 0.40, 0.50, 0.85)
+		hp_bg.set_border_width_all(2)
+		hp_bg.set_corner_radius_all(4)
+		_hp_fill_style = StyleBoxFlat.new()
+		_hp_fill_style.bg_color = Color(0.20, 0.82, 0.58, 0.95)
+		_hp_fill_style.set_corner_radius_all(3)
+		hp_bar.add_theme_stylebox_override("background", hp_bg)
+		hp_bar.add_theme_stylebox_override("fill", _hp_fill_style)
+
+	if healing_bar != null:
+		var heal_bg := StyleBoxFlat.new()
+		heal_bg.bg_color = Color(0.055, 0.075, 0.105, 0.88)
+		heal_bg.border_color = Color(0.32, 0.40, 0.50, 0.85)
+		heal_bg.set_border_width_all(1)
+		heal_bg.set_corner_radius_all(4)
+		var heal_fill := StyleBoxFlat.new()
+		heal_fill.bg_color = Color(0.24, 0.86, 0.52, 0.95)
+		heal_fill.set_corner_radius_all(3)
+		healing_bar.add_theme_stylebox_override("background", heal_bg)
+		healing_bar.add_theme_stylebox_override("fill", heal_fill)
+
+	# Gunmetal + brushed steel + crimson overlay panels
+	var panel_sb := StyleBoxFlat.new()
+	panel_sb.bg_color = Color(0.065, 0.085, 0.115, 0.92)
+	panel_sb.border_color = Color(0.86, 0.18, 0.22, 0.85)
+	panel_sb.set_border_width_all(2)
+	panel_sb.set_corner_radius_all(8)
+	panel_sb.set_content_margin_all(14)
+	for p_path: String in ["Root/PauseOverlay/Panel", "Root/DeathOverlay/Panel", "Root/ScoreboardOverlay/Panel"]:
+		var pnl := get_node_or_null(p_path) as PanelContainer
+		if pnl != null:
+			pnl.add_theme_stylebox_override("panel", panel_sb)
+
+	if kill_feed_label != null:
+		var kf_sb := StyleBoxFlat.new()
+		kf_sb.bg_color = Color(0.06, 0.08, 0.11, 0.78)
+		kf_sb.border_color = Color(0.86, 0.18, 0.22, 0.85)
+		kf_sb.border_width_left = 3
+		kf_sb.set_corner_radius_all(4)
+		kf_sb.set_content_margin_all(6)
+		kill_feed_label.add_theme_stylebox_override("normal", kf_sb)
 
 
 func _get_control_map() -> Dictionary:
@@ -261,8 +312,28 @@ func _process(delta: float) -> void:
 				match_timer_label.text = "%02d:%02d" % [mins, secs]
 	if _hitmarker_timer > 0.0:
 		_hitmarker_timer -= delta
-		if _hitmarker_timer <= 0.0 and hitmarker != null:
-			hitmarker.visible = false
+		if hitmarker != null:
+			var hm_s := 1.0 + clampf(_hitmarker_timer * 2.0, 0.0, 0.35)
+			hitmarker.scale = Vector2(hm_s, hm_s)
+			if _hitmarker_timer <= 0.0:
+				hitmarker.visible = false
+				hitmarker.scale = Vector2.ONE
+	if _weapon_switch_flash > 0.0:
+		_weapon_switch_flash = maxf(0.0, _weapon_switch_flash - delta * 3.5)
+		var wp := get_node_or_null("Root/WeaponPanel") as Control
+		if wp != null:
+			wp.modulate = Color(1.0, 1.0 - _weapon_switch_flash * 0.25, 1.0 - _weapon_switch_flash * 0.25, 1.0)
+	if hp_bar != null:
+		_display_health = lerpf(_display_health, _target_health, clampf(12.0 * delta, 0.0, 1.0))
+		hp_bar.value = _display_health
+		if _hp_fill_style != null:
+			var ratio := _display_health / maxf(1.0, _max_health)
+			if ratio <= 0.30:
+				_hp_fill_style.bg_color = Color(0.92, 0.20, 0.22, 0.96)
+			elif ratio <= 0.60:
+				_hp_fill_style.bg_color = Color(0.94, 0.68, 0.20, 0.95)
+			else:
+				_hp_fill_style.bg_color = Color(0.20, 0.82, 0.58, 0.95)
 	if _damage_flash_timer > 0.0:
 		_damage_flash_timer -= delta
 		if damage_vignette != null:
@@ -375,11 +446,16 @@ func _set_gameplay_controls_visible(show_controls: bool) -> void:
 
 
 func _on_health_changed(current: float, maximum: float) -> void:
+	_target_health = current
+	_max_health = maxf(1.0, maximum)
 	if hp_bar != null:
-		hp_bar.max_value = maximum
-		hp_bar.value = current
+		hp_bar.max_value = _max_health
+		if current >= _max_health and _display_health <= 0.0:
+			_display_health = current
+		hp_bar.value = _display_health
 	if hp_label != null:
-		hp_label.text = "HP %d" % int(ceilf(current))
+		hp_label.text = "HP %d / %d" % [int(ceilf(current)), int(ceilf(_max_health))]
+		hp_label.modulate = Color(1.0, 0.36, 0.36) if current <= _max_health * 0.30 else Color(0.92, 0.96, 0.99)
 
 
 func _on_player_died(_victim_id: int, _attacker_id: int) -> void:
@@ -402,21 +478,28 @@ func _on_player_respawned() -> void:
 
 func _on_weapon_switched(weapon_data: WeaponData, mag: int, reserve: int) -> void:
 	if weapon_label != null and weapon_data != null:
-		weapon_label.text = weapon_data.display_name
+		var slot_tag := ""
+		if _bound_player != null and _bound_player.weapon_controller != null and _bound_player.weapon_controller.weapon_loadout.size() > 1:
+			slot_tag = "[%d/%d] " % [_bound_player.weapon_controller._current_index + 1, _bound_player.weapon_controller.weapon_loadout.size()]
+		weapon_label.text = slot_tag + weapon_data.display_name
 	if _weapon_icon != null and weapon_data != null:
 		_weapon_icon.texture = weapon_data.hud_icon
 		_weapon_icon.visible = weapon_data.hud_icon != null
+	_weapon_switch_flash = 1.0
 	_on_ammo_changed(mag, reserve)
 
 
 func _on_ammo_changed(mag: int, reserve: int) -> void:
 	if ammo_label != null:
-		ammo_label.text = "%d / %d" % [mag, reserve]
+		ammo_label.text = "%d  |  %d" % [mag, reserve]
+		var low_ammo := mag <= 5
+		ammo_label.modulate = Color(1.0, 0.34, 0.34) if low_ammo else Color(0.94, 0.97, 1.0)
 
 
 func _on_reload_started(_duration: float) -> void:
 	if ammo_label != null:
 		ammo_label.text = "RELOADING..."
+		ammo_label.modulate = Color(0.96, 0.72, 0.24)
 
 
 func _bind_match_manager() -> void:

@@ -18,11 +18,11 @@ var icon: Texture2D:
 		return fire_icon
 var text: String = ""
 
-@export var base_color: Color = Color(0.08, 0.11, 0.15, 0.58)
-@export var active_base_color: Color = Color(0.28, 0.14, 0.05, 0.72)
-@export var ring_color: Color = Color(0.95, 0.62, 0.15, 0.78)
-@export var active_ring_color: Color = Color(1.0, 0.78, 0.25, 0.98)
-@export var knob_color: Color = Color(0.95, 0.45, 0.12, 0.88)
+@export var base_color: Color = Color(0.06, 0.08, 0.11, 0.66)
+@export var active_base_color: Color = Color(0.30, 0.07, 0.09, 0.80)
+@export var ring_color: Color = Color(0.86, 0.20, 0.22, 0.84)
+@export var active_ring_color: Color = Color(1.0, 0.34, 0.36, 1.0)
+@export var knob_color: Color = Color(0.88, 0.22, 0.24, 0.92)
 
 var _touch_index: int = -1
 var _mouse_held: bool = false
