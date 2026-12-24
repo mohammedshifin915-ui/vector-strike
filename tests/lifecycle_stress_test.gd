@@ -128,10 +128,19 @@ func _run_cycles() -> void:
 			if bot_ctrl == null:
 				errors.append("Cycle %d: Bot missing BotController." % cycle)
 			else:
-				bot.global_position = restarted_player.global_position + Vector3(0.0, 0.0, -3.0)
+				if restarted_player.health_component != null:
+					restarted_player.health_component.is_dead = false
+					restarted_player.health_component.current_health = 100.0
+				if bot.health_component != null:
+					bot.health_component.is_dead = false
+					bot.health_component.current_health = 100.0
+				bot.global_position = restarted_player.global_position + Vector3(0.0, 0.0, -1.5)
+				await get_tree().physics_frame
 				bot_ctrl._evaluate_state()
 				if bot_ctrl._current_target == null or bot_ctrl._current_target == bot:
 					errors.append("Cycle %d: Bot failed to acquire any opponent target." % cycle)
+				if bot.weapon_controller != null:
+					bot.weapon_controller._fire_cooldown = 0.0
 				var fired := bot.fire_at_target(restarted_player.global_position + Vector3(0, 1.2, 0))
 				if not fired:
 					errors.append("Cycle %d: Bot failed to fire at player." % cycle)

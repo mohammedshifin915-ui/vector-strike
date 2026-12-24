@@ -17,9 +17,23 @@ const MAPS := {
 		"scene": "res://scenes/maps/snow_base/snow_base.tscn",
 		"preview": "res://assets/textures/ui/map_previews/preview_snow_base.png",
 	},
+	"arena_03": {
+		"id": "arena_03",
+		"name": "CITY ARENA",
+		"description": "Modern urban combat zone with multi-storey buildings, parking deck and streets.",
+		"scene": "res://scenes/maps/city_arena/city_arena.tscn",
+		"preview": "res://assets/textures/ui/map_previews/preview_city_arena.png",
+	},
+	"arena_04": {
+		"id": "arena_04",
+		"name": "MILITARY BASE",
+		"description": "Operational military base with central hangar, guard towers, fuel depot and APCs.",
+		"scene": "res://scenes/maps/military_base/military_base.tscn",
+		"preview": "res://assets/textures/ui/map_previews/preview_military_base.png",
+	},
 }
 
-const ORDERED_IDS := ["arena_01", "arena_02"]
+const ORDERED_IDS := ["arena_01", "arena_02", "arena_03", "arena_04"]
 
 
 static func is_valid_map(map_id: String) -> bool:

@@ -101,7 +101,7 @@ func _test_lan_lobby_map_authority() -> void:
 	add_child(lobby)
 	await get_tree().process_frame
 
-	_assert(lobby.map_option != null and lobby.map_option.item_count == 2, "Lobby has DUSTYARD and SNOW BASE options")
+	_assert(lobby.map_option != null and lobby.map_option.item_count >= 2, "Lobby has DUSTYARD and SNOW BASE options")
 	lobby.map_option.select(1) # SNOW BASE
 	var err_ok := NetworkManager.host_room(7841, 2, "VS-SB", "TEST", "127.0.0.1", lobby._get_selected_map_id())
 	_assert(err_ok == OK and str(NetworkManager.room_info.get("map_id", "")) == "arena_02", "Host room stores authoritative arena_02")
