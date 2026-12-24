@@ -500,7 +500,18 @@ func reset_alive() -> void:
 	_prone_weight = 0.0
 	_is_healing = false
 	_heal_weight = 0.0
+	_locomotion_blend = 0.0
+	_aim_blend = 0.0
 	visible = true
+	if _model_root != null:
+		_model_root.position.y = 0.0
+		_model_root.rotation.x = 0.0
+	if _anim_tree != null:
+		_anim_tree.set("parameters/BaseSM/Locomotion/blend_position", 0.0)
+	if _state_machine != null:
+		_state_machine.start("Locomotion")
+	if _anim_tree != null:
+		_anim_tree.advance(0.0)
 	if _skeleton != null and _bone_indices.has("Spine"):
 		_skeleton.set_bone_pose_rotation(_bone_indices["Spine"], Quaternion.IDENTITY)
 	if _model_root != null:
