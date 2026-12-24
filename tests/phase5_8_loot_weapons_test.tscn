@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/phase5_8_loot_weapons_test.gd" id="1_p58"]
+
+[node name="Phase58LootWeaponsTest" type="Node"]
+script = ExtResource("1_p58")

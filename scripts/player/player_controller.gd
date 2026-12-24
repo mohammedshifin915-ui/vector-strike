@@ -728,6 +728,10 @@ func _on_damaged(_amount: float, _attacker_id: int) -> void:
 func _on_died(_victim_id: int, attacker_id: int) -> void:
 	if is_healing:
 		cancel_medkit()
+	if _is_authoritative():
+		var lm := _find_loot_manager()
+		if lm != null:
+			lm.spawn_death_loot(self)
 	if not GameStateManager.is_dedicated_server and is_inside_tree():
 		_spawn_elimination_fx()
 	velocity = Vector3.ZERO
@@ -741,6 +745,9 @@ func _on_died(_victim_id: int, attacker_id: int) -> void:
 
 
 func _respawn() -> void:
+	var lm := _find_loot_manager()
+	if lm != null:
+		lm.clear_death_guard(peer_id)
 	var arena := get_tree().current_scene
 	var pos := global_position
 	var yaw := 0.0
@@ -836,6 +843,23 @@ func _spawn_elimination_fx() -> void:
 	tw.tween_property(ring, "scale", Vector3.ONE * 2.4, 0.35)
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.35)
 	tw.chain().tween_callback(ring.queue_free)
+
+
+func _find_loot_manager() -> LootManager:
+	if get_parent() != null:
+		var p_lm := get_parent().get_node_or_null("LootManager") as LootManager
+		if p_lm != null:
+			return p_lm
+	var cur := get_tree().current_scene if is_inside_tree() else null
+	if cur != null:
+		return cur.get_node_or_null("LootManager") as LootManager
+	return null
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_sync_weapon_inventory(items: Array, active_slot: int) -> void:
+	if weapon_controller != null:
+		weapon_controller.apply_synced_inventory(items, active_slot)
 
 
 @rpc("any_peer", "call_remote", "reliable")

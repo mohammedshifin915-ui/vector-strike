@@ -10,6 +10,8 @@ signal shot_fired(hit_actor: bool)
 signal shot_confirmed(hit_actor: bool, killed_actor: bool)
 
 const IMPACT_SFX := preload("res://assets/audio/sfx_impact.wav")
+const WeaponRegistryScript := preload("res://scripts/weapons/weapon_registry.gd")
+const MAX_SLOTS := 3
 
 @export var weapon_loadout: Array[WeaponData] = []
 @export var infinite_reserve: bool = false
@@ -217,6 +219,94 @@ func _init_ammo() -> void:
 	for w in weapon_loadout:
 		_mag_ammo.append(w.magazine_size)
 		_reserve_ammo.append(w.starting_reserve)
+
+
+func export_loadout_state() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in range(weapon_loadout.size()):
+		var w := weapon_loadout[i]
+		if w == null:
+			continue
+		var m := _mag_ammo[i] if i < _mag_ammo.size() else w.magazine_size
+		var r := _reserve_ammo[i] if i < _reserve_ammo.size() else w.starting_reserve
+		out.append({
+			"weapon_id": w.weapon_id,
+			"display_name": w.display_name,
+			"mag_ammo": m,
+			"reserve_ammo": r,
+			"claimed": false,
+		})
+	return out
+
+
+func find_weapon_slot(weapon_id: String) -> int:
+	for i in range(weapon_loadout.size()):
+		if weapon_loadout[i] != null and weapon_loadout[i].weapon_id == weapon_id:
+			return i
+	return -1
+
+
+func apply_loot_item(weapon_id: String, mag_ammo: int, reserve_ammo: int) -> Dictionary:
+	var w := WeaponRegistryScript.get_weapon(weapon_id)
+	if w == null:
+		return {"action": "none", "slot": -1}
+
+	var existing_idx := find_weapon_slot(weapon_id)
+	if existing_idx >= 0:
+		var added := maxi(1, mag_ammo + reserve_ammo)
+		var max_res := w.starting_reserve * 2
+		_reserve_ammo[existing_idx] = mini(max_res, _reserve_ammo[existing_idx] + added)
+		if existing_idx == _current_index:
+			ammo_changed.emit(get_current_mag(), get_current_reserve())
+		return {"action": "ammo", "slot": existing_idx}
+
+	if weapon_loadout.size() < MAX_SLOTS:
+		weapon_loadout.append(w)
+		_mag_ammo.append(clampi(mag_ammo, 0, w.magazine_size))
+		_reserve_ammo.append(maxi(0, reserve_ammo))
+		var new_idx := weapon_loadout.size() - 1
+		_is_reloading = false
+		_reload_timer = 0.0
+		_current_index = new_idx
+		_equip_visual(_current_index)
+		weapon_switched.emit(w, get_current_mag(), get_current_reserve())
+		return {"action": "added", "slot": new_idx}
+
+	# Inventory at capacity: replace active slot
+	_is_reloading = false
+	_reload_timer = 0.0
+	weapon_loadout[_current_index] = w
+	_mag_ammo[_current_index] = clampi(mag_ammo, 0, w.magazine_size)
+	_reserve_ammo[_current_index] = maxi(0, reserve_ammo)
+	_equip_visual(_current_index)
+	weapon_switched.emit(w, get_current_mag(), get_current_reserve())
+	return {"action": "replaced", "slot": _current_index}
+
+
+func apply_synced_inventory(items: Array, active_slot: int) -> void:
+	var new_loadout: Array[WeaponData] = []
+	var new_mag: Array[int] = []
+	var new_res: Array[int] = []
+	for entry: Variant in items:
+		if not (entry is Dictionary):
+			continue
+		var d := entry as Dictionary
+		var w := WeaponRegistryScript.get_weapon(str(d.get("weapon_id", "")))
+		if w == null:
+			continue
+		new_loadout.append(w)
+		new_mag.append(clampi(int(d.get("mag_ammo", w.magazine_size)), 0, w.magazine_size))
+		new_res.append(maxi(0, int(d.get("reserve_ammo", w.starting_reserve))))
+	if new_loadout.is_empty():
+		return
+	weapon_loadout = new_loadout
+	_mag_ammo = new_mag
+	_reserve_ammo = new_res
+	_is_reloading = false
+	_reload_timer = 0.0
+	_current_index = clampi(active_slot, 0, weapon_loadout.size() - 1)
+	_equip_visual(_current_index)
+	weapon_switched.emit(get_current_weapon(), get_current_mag(), get_current_reserve())
 
 
 func _equip_visual(index: int) -> void:

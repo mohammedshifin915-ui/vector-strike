@@ -6,6 +6,9 @@ enum WeaponType {
 	ASSAULT_RIFLE,
 	PISTOL,
 	SHOTGUN,
+	SMG,
+	MARKSMAN,
+	SNIPER,
 }
 
 @export var weapon_id: String = "assault_rifle"
@@ -30,3 +33,4 @@ enum WeaponType {
 @export var model_rotation_deg: Vector3 = Vector3(0.0, 90.0, 0.0)
 @export var fire_sfx: AudioStream
 @export var reload_sfx: AudioStream
+@export var hud_icon: Texture2D

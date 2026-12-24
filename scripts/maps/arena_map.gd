@@ -6,6 +6,8 @@ signal map_ready(map_id: String)
 
 const SpawnPointScript := preload("res://scripts/maps/spawn_point.gd")
 const MatchManagerScript := preload("res://scripts/game_modes/match_manager.gd")
+const LootManagerScript := preload("res://scripts/loot/loot_manager.gd")
+const WeaponRegistryScript := preload("res://scripts/weapons/weapon_registry.gd")
 
 @export var map_id: String = "arena_01"
 @export var map_display_name: String = "DUSTYARD"
@@ -19,12 +21,14 @@ const MatchManagerScript := preload("res://scripts/game_modes/match_manager.gd")
 
 var _spawn_points: Array[Marker3D] = []
 var match_manager: MatchManager
+var loot_manager: LootManager
 
 
 func _ready() -> void:
 	InputManager.reset_inputs()
 	_collect_spawn_points()
 	_ensure_match_manager()
+	_ensure_loot_manager()
 	_apply_match_settings()
 
 	if NetworkManager.is_online_match():
@@ -63,6 +67,14 @@ func _ensure_match_manager() -> void:
 		match_manager = MatchManagerScript.new()
 		match_manager.name = "MatchManager"
 		add_child(match_manager)
+
+
+func _ensure_loot_manager() -> void:
+	loot_manager = get_node_or_null("LootManager") as LootManager
+	if loot_manager == null:
+		loot_manager = LootManagerScript.new()
+		loot_manager.name = "LootManager"
+		add_child(loot_manager)
 
 
 func _register_actor_for_match(actor: PlayerController, display_name: String) -> void:
@@ -220,6 +232,12 @@ func _spawn_offline_bots() -> void:
 				bot_ctrl.waypoints = bot_waypoints.duplicate()
 			bot_ctrl.apply_config(BotConfig.create_preset(diff))
 		bot.apply_spawn_orientation(spawn_xform.basis.get_euler().y)
+		if bot.weapon_controller != null:
+			var bot_wids := ["assault_rifle", "smg_viper", "m80_marksman", "shotgun", "sniper_vanguard"]
+			var wid: String = bot_wids[i % bot_wids.size()]
+			var w := WeaponRegistryScript.get_weapon(wid)
+			if w != null:
+				bot.weapon_controller.apply_synced_inventory([{"weapon_id": w.weapon_id, "mag_ammo": w.magazine_size, "reserve_ammo": w.starting_reserve}], 0)
 		_register_actor_for_match(bot, "Bot #%d" % (i + 1))
 		avoid.append(bot.global_position)
 

@@ -160,6 +160,10 @@ func _ready() -> void:
 	if hitmarker != null:
 		hitmarker.visible = false
 
+	_build_weapon_icon()
+	_build_loot_panel()
+	call_deferred("_bind_loot_manager")
+
 	_layout_data = HudLayoutManagerScript.load_layout()
 	get_viewport().size_changed.connect(_apply_hud_layout)
 	call_deferred("_apply_hud_layout")
@@ -377,6 +381,8 @@ func _on_player_died(_victim_id: int, _attacker_id: int) -> void:
 		fire_button.reset_stick()
 	InputManager.reset_inputs()
 	_set_gameplay_controls_visible(false)
+	if _loot_panel != null:
+		_loot_panel.visible = false
 	if death_overlay != null:
 		death_overlay.visible = true
 
@@ -391,6 +397,9 @@ func _on_player_respawned() -> void:
 func _on_weapon_switched(weapon_data: WeaponData, mag: int, reserve: int) -> void:
 	if weapon_label != null and weapon_data != null:
 		weapon_label.text = weapon_data.display_name
+	if _weapon_icon != null and weapon_data != null:
+		_weapon_icon.texture = weapon_data.hud_icon
+		_weapon_icon.visible = weapon_data.hud_icon != null
 	_on_ammo_changed(mag, reserve)
 
 
@@ -699,3 +708,115 @@ func _on_main_menu_pressed() -> void:
 		await NetworkManager.leave_match()
 	GameStateManager.transition_to(GameStateManager.State.MAIN_MENU)
 	SceneManager.change_scene(MAIN_MENU_SCENE)
+
+
+var _weapon_icon: TextureRect
+var _loot_panel: PanelContainer
+var _loot_list: VBoxContainer
+var _loot_manager: LootManager
+var _active_loot: LootDrop
+
+
+func _build_weapon_icon() -> void:
+	var wp := get_node_or_null("Root/WeaponPanel") as Control
+	if wp == null:
+		return
+	_weapon_icon = TextureRect.new()
+	_weapon_icon.name = "WeaponIcon"
+	_weapon_icon.custom_minimum_size = Vector2(44, 44)
+	_weapon_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_weapon_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_weapon_icon.position = Vector2(-52, 4)
+	_weapon_icon.size = Vector2(44, 44)
+	_weapon_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_weapon_icon.visible = false
+	wp.add_child(_weapon_icon)
+
+
+func _build_loot_panel() -> void:
+	var root_ctrl := get_node_or_null("Root") as Control
+	if root_ctrl == null:
+		return
+	_loot_panel = PanelContainer.new()
+	_loot_panel.name = "LootPanel"
+	_loot_panel.anchor_left = 0.34
+	_loot_panel.anchor_right = 0.66
+	_loot_panel.anchor_top = 0.62
+	_loot_panel.anchor_bottom = 0.88
+	_loot_panel.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.09, 0.13, 0.88)
+	sb.border_color = Color(0.95, 0.68, 0.18, 0.95)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(8)
+	_loot_panel.add_theme_stylebox_override("panel", sb)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)
+	var title := Label.new()
+	title.text = "NEARBY LOOT — TAP TO PICK UP"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.modulate = Color(0.98, 0.78, 0.28)
+	vbox.add_child(title)
+
+	_loot_list = VBoxContainer.new()
+	_loot_list.add_theme_constant_override("separation", 4)
+	vbox.add_child(_loot_list)
+	_loot_panel.add_child(vbox)
+	root_ctrl.add_child(_loot_panel)
+
+
+func _bind_loot_manager() -> void:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var lm := scene.get_node_or_null("LootManager") as LootManager
+	if lm == null or _loot_manager == lm:
+		return
+	_loot_manager = lm
+	lm.nearby_loot_changed.connect(_on_nearby_loot_changed)
+
+
+func _on_nearby_loot_changed(drop: LootDrop) -> void:
+	_active_loot = drop
+	_refresh_loot_panel()
+
+
+func _refresh_loot_panel() -> void:
+	if _loot_panel == null or _loot_list == null:
+		return
+	for c in _loot_list.get_children():
+		c.queue_free()
+	if _active_loot == null or not is_instance_valid(_active_loot) or _bound_player == null or (_bound_player.health_component != null and _bound_player.health_component.is_dead):
+		_loot_panel.visible = false
+		return
+	var avail := _active_loot.get_available_items()
+	if avail.is_empty():
+		_loot_panel.visible = false
+		return
+	for item: Dictionary in avail:
+		var wid := str(item.get("weapon_id", ""))
+		var wname := str(item.get("display_name", wid))
+		var mag := int(item.get("mag_ammo", 0))
+		var res := int(item.get("reserve_ammo", 0))
+		var idx := int(item.get("index", 0))
+		var action_tag := "EQUIP"
+		if _bound_player.weapon_controller != null:
+			if _bound_player.weapon_controller.find_weapon_slot(wid) >= 0:
+				action_tag = "+AMMO"
+			elif _bound_player.weapon_controller.weapon_loadout.size() >= WeaponController.MAX_SLOTS:
+				action_tag = "SWAP"
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 38)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.text = "%s (%d+%d)  [%s]" % [wname, mag, res, action_tag]
+		btn.pressed.connect(_on_loot_item_pressed.bind(_active_loot.loot_id, idx))
+		_loot_list.add_child(btn)
+	_loot_panel.visible = true
+
+
+func _on_loot_item_pressed(loot_id: int, item_index: int) -> void:
+	if _loot_manager != null and _bound_player != null:
+		_loot_manager.request_pickup(_bound_player, loot_id, item_index)
+		_refresh_loot_panel()
