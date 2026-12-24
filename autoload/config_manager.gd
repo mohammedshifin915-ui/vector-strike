@@ -43,6 +43,7 @@ const DEFAULTS := {
 		"medkit_duration": 3.5,
 		"medkit_starting_count": 2,
 		"medkit_max_count": 4,
+		"minimap_enabled": true,
 	},
 	"hud_layout": {},
 }

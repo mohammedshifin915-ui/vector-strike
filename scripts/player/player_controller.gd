@@ -78,6 +78,7 @@ var _heal_duration: float = 3.5
 var _heal_amount: float = 75.0
 var _step_timer: float = 0.0
 var _team_marker: MeshInstance3D = null
+var _last_attacker_peer_id: int = 0
 
 
 func _ready() -> void:
@@ -560,6 +561,8 @@ func client_on_shot_fired(slot: int, hit_actor: bool, killed_actor: bool = false
 		if weapon_controller.get_current_slot() != slot:
 			weapon_controller.switch_weapon(slot)
 		weapon_controller.play_remote_shot_fx(hit_actor, killed_actor, sync_mag, sync_reserve)
+	if not is_local_controlled():
+		PlayerManager.gunfire_detected.emit(peer_id, global_position, team_id)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -596,8 +599,11 @@ func client_sync_reload() -> void:
 func client_sync_health(new_health: float, dead_state: bool, attacker_id: int) -> void:
 	if health_component == null:
 		return
+	var prev_hp := health_component.current_health
 	health_component.current_health = new_health
 	health_component.health_changed.emit(new_health, health_component.max_health)
+	if new_health < prev_hp and not dead_state and not multiplayer.is_server():
+		health_component.damaged.emit(prev_hp - new_health, attacker_id)
 	if dead_state and not health_component.is_dead:
 		health_component.is_dead = true
 		health_component.died.emit(peer_id, attacker_id)
@@ -716,13 +722,15 @@ func get_respawn_remaining() -> float:
 
 func _on_server_health_changed(current: float, _maximum: float) -> void:
 	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
-		client_sync_health.rpc(current, health_component.is_dead, 0)
+		client_sync_health.rpc(current, health_component.is_dead, _last_attacker_peer_id)
 
 
 func _on_shot_fired(_hit_actor: bool) -> void:
 	if visual_root != null:
 		var w := weapon_controller.get_current_weapon() if weapon_controller != null else null
 		visual_root.play_shoot(w.kickback_distance if w != null else 0.045)
+	if not is_local_controlled():
+		PlayerManager.gunfire_detected.emit(peer_id, global_position, team_id)
 
 
 func _on_reload_started(_duration: float) -> void:
@@ -730,7 +738,8 @@ func _on_reload_started(_duration: float) -> void:
 		visual_root.play_reload()
 
 
-func _on_damaged(_amount: float, _attacker_id: int) -> void:
+func _on_damaged(_amount: float, attacker_id: int) -> void:
+	_last_attacker_peer_id = attacker_id
 	if is_healing:
 		cancel_medkit()
 	if is_local_controlled():

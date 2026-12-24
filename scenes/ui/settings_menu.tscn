@@ -203,6 +203,12 @@ layout_mode = 2
 button_pressed = true
 text = "Real-time Shadows"
 
+[node name="MinimapToggle" type="CheckButton" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+button_pressed = true
+text = "Show Tactical Minimap"
+
 [node name="ApplyGraphicsButton" type="Button" parent="RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2

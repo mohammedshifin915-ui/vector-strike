@@ -18,6 +18,7 @@ const SHADOW_IDS := ["off", "low", "high"]
 @onready var _quality_option: OptionButton = $RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/PresetRow/QualityOption
 @onready var _shadow_quality_option: OptionButton = $RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/ShadowQualityRow/ShadowQualityOption
 @onready var _shadows_toggle: CheckButton = $RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/ShadowsToggle
+@onready var _minimap_toggle: CheckButton = $RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/MinimapToggle
 @onready var _apply_graphics_button: Button = $RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/ApplyGraphicsButton
 
 @onready var _back_button: Button = $RootMargin/VBox/FooterRow/BackButton
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_sfx_slider.value_changed.connect(_on_sfx_changed)
 	_music_toggle.toggled.connect(_on_music_toggled)
 	_sfx_toggle.toggled.connect(_on_sfx_toggled)
+	_minimap_toggle.toggled.connect(_on_minimap_toggled)
 
 	_apply_graphics_button.pressed.connect(_on_apply_graphics_pressed)
 	_back_button.pressed.connect(_on_back_pressed)
@@ -75,6 +77,7 @@ func _load_from_config() -> void:
 	_quality_option.selected = maxi(0, QUALITY_IDS.find(q))
 	_shadow_quality_option.selected = maxi(0, SHADOW_IDS.find(sq))
 	_shadows_toggle.button_pressed = sh_on
+	_minimap_toggle.button_pressed = bool(ConfigManager.get_value("gameplay", "minimap_enabled", true))
 	_syncing_ui = false
 
 
@@ -120,6 +123,13 @@ func _on_sfx_toggled(pressed: bool) -> void:
 		return
 	ConfigManager.set_value("audio", "sfx_enabled", pressed)
 	_status_label.text = "AUDIO SAVED"
+
+
+func _on_minimap_toggled(pressed: bool) -> void:
+	if _syncing_ui:
+		return
+	ConfigManager.set_value("gameplay", "minimap_enabled", pressed)
+	_status_label.text = "MINIMAP SAVED"
 
 
 func _on_apply_graphics_pressed() -> void:

@@ -5,6 +5,7 @@ signal local_profile_updated(profile: Dictionary)
 signal character_loadout_updated(loadout: Dictionary)
 signal player_registered(peer_id: int, player_node: Node)
 signal player_unregistered(peer_id: int)
+signal gunfire_detected(shooter_peer_id: int, world_pos: Vector3, team_id: int)
 
 const CharacterRegistryScript := preload("res://scripts/characters/character_registry.gd")
 const CosmeticRegistryScript := preload("res://scripts/characters/cosmetic_registry.gd")

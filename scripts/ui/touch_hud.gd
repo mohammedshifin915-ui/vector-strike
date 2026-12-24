@@ -19,6 +19,8 @@ const FireJoystickScript := preload("res://scripts/ui/fire_joystick.gd")
 @onready var hitmarker: Label = $Root/Crosshair/Hitmarker
 @onready var damage_vignette: ColorRect = $Root/DamageVignette
 @onready var kill_feed_label: Label = $Root/KillFeedLabel
+@onready var minimap: TacticalMinimap = $Root/TacticalMinimap
+@onready var damage_direction: DamageDirectionIndicator = $Root/DamageDirectionIndicator
 
 @onready var joystick: Control = $Root/VirtualJoystick
 @onready var look_area: Control = $Root/TouchLookArea
@@ -285,6 +287,10 @@ func _bind_player(player: PlayerController) -> void:
 	if _bound_player == player:
 		return
 	_bound_player = player
+	if minimap != null:
+		minimap.bind_player(player)
+	if damage_direction != null:
+		damage_direction.bind_player(player)
 	player.posture_changed.connect(_on_posture_changed)
 	player.crosshair_target_changed.connect(_on_crosshair_target_changed)
 	player.medkit_count_changed.connect(_on_medkit_count_changed)
@@ -504,11 +510,15 @@ func _populate_scoreboard(entries: Array) -> void:
 		shown += 1
 
 
-func _on_player_damaged(_amount: float, _attacker_id: int) -> void:
+func _on_player_damaged(_amount: float, attacker_id: int) -> void:
 	if damage_vignette != null:
 		damage_vignette.visible = true
 		damage_vignette.color.a = 0.35
 		_damage_flash_timer = 0.25
+	if damage_direction != null and attacker_id > 0:
+		var atk := PlayerManager.get_player(attacker_id)
+		if atk is Node3D:
+			damage_direction.add_damage_source((atk as Node3D).global_position)
 
 
 func _on_shot_confirmed(hit_actor: bool, killed_actor: bool) -> void:
