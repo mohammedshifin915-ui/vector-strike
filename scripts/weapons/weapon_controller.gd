@@ -164,8 +164,14 @@ func try_fire(shooter: Node3D, shooter_peer_id: int, ray_origin: Vector3, ray_di
 	return true
 
 
-func play_remote_shot_fx(hit_actor: bool, killed_actor: bool = false) -> void:
+func play_remote_shot_fx(hit_actor: bool, killed_actor: bool = false, sync_mag: int = -1, sync_reserve: int = -1) -> void:
 	var w := get_current_weapon()
+	if sync_mag >= 0 and _current_index < _mag_ammo.size():
+		_mag_ammo[_current_index] = sync_mag
+	if sync_reserve >= 0 and _current_index < _reserve_ammo.size():
+		_reserve_ammo[_current_index] = sync_reserve
+	if sync_mag >= 0 or sync_reserve >= 0:
+		ammo_changed.emit(get_current_mag(), get_current_reserve())
 	_show_muzzle_flash()
 	if w != null:
 		_kickback_offset = w.kickback_distance

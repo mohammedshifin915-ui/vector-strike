@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://cdmg593test"]
+
+[ext_resource type="Script" path="res://tests/phase5_9_3_damage_balance_test.gd" id="1"]
+
+[node name="Phase593DamageBalanceTest" type="Node3D"]
+script = ExtResource("1")

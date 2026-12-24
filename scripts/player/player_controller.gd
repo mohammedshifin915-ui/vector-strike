@@ -471,7 +471,13 @@ func fire_from_camera() -> bool:
 		if w != null:
 			camera_rig.apply_recoil(w.recoil_pitch_deg, w.recoil_yaw_deg, w.recoil_recovery_speed)
 	if fired and multiplayer.has_multiplayer_peer() and multiplayer.is_server():
-		client_on_shot_fired.rpc(weapon_controller.get_current_slot(), weapon_controller.get_last_hit_actor(), weapon_controller.get_last_killed_actor())
+		client_on_shot_fired.rpc(
+			weapon_controller.get_current_slot(),
+			weapon_controller.get_last_hit_actor(),
+			weapon_controller.get_last_killed_actor(),
+			weapon_controller.get_current_mag(),
+			weapon_controller.get_current_reserve()
+		)
 	return fired
 
 
@@ -519,13 +525,6 @@ func server_request_fire(ray_origin: Vector3, ray_dir: Vector3, slot: int) -> vo
 		return
 	if ray_origin.distance_to(global_position + Vector3(0.0, 1.4, 0.0)) > 3.5:
 		return
-	var world := get_world_3d()
-	if world != null and world.direct_space_state != null:
-		var chest := global_position + Vector3(0.0, 1.2, 0.0)
-		var los := PhysicsRayQueryParameters3D.create(chest, ray_origin, 1)
-		los.exclude = [get_rid()]
-		if not world.direct_space_state.intersect_ray(los).is_empty():
-			return
 	if weapon_controller == null:
 		return
 	if slot < 0 or slot >= weapon_controller.weapon_loadout.size():
@@ -537,18 +536,30 @@ func server_request_fire(ray_origin: Vector3, ray_dir: Vector3, slot: int) -> vo
 		weapon_controller.switch_weapon(slot)
 	var w := weapon_controller.get_current_weapon()
 	var min_interval_msec := int(850.0 / maxf(0.1, w.fire_rate if w != null else 5.0))
+	# _server_next_fire_msec already enforces rate limit with LAN jitter tolerance;
+	# clear local _fire_cooldown so minor packet arrival jitter never drops valid client shots.
+	weapon_controller._fire_cooldown = 0.0
+	var was_reloading := weapon_controller.is_reloading()
 	var fired := weapon_controller.try_fire(self, peer_id, ray_origin, ray_dir.normalized())
 	if fired:
 		_server_next_fire_msec = now_msec + min_interval_msec
-		client_on_shot_fired.rpc(slot, weapon_controller.get_last_hit_actor(), weapon_controller.get_last_killed_actor())
+		client_on_shot_fired.rpc(
+			slot,
+			weapon_controller.get_last_hit_actor(),
+			weapon_controller.get_last_killed_actor(),
+			weapon_controller.get_current_mag(),
+			weapon_controller.get_current_reserve()
+		)
+	elif not was_reloading and weapon_controller.is_reloading():
+		client_sync_reload.rpc()
 
 
 @rpc("authority", "call_remote", "reliable")
-func client_on_shot_fired(slot: int, hit_actor: bool, killed_actor: bool = false) -> void:
+func client_on_shot_fired(slot: int, hit_actor: bool, killed_actor: bool = false, sync_mag: int = -1, sync_reserve: int = -1) -> void:
 	if weapon_controller != null:
 		if weapon_controller.get_current_slot() != slot:
 			weapon_controller.switch_weapon(slot)
-		weapon_controller.play_remote_shot_fx(hit_actor, killed_actor)
+		weapon_controller.play_remote_shot_fx(hit_actor, killed_actor, sync_mag, sync_reserve)
 
 
 @rpc("any_peer", "call_remote", "reliable")
