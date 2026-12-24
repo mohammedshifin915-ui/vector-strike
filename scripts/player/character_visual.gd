@@ -176,25 +176,36 @@ func _apply_outfit_colors(outfit_id: String) -> void:
 	var pants_col: Color = outfit.get("pants", Color(0.18, 0.20, 0.23))
 	var boots_col: Color = outfit.get("boots", Color(0.10, 0.10, 0.11))
 	var rough := float(outfit.get("roughness", 0.72))
+	var is_default_outfit := (outfit_id == "outfit_default")
 
 	var stack: Array[Node] = [_model_root]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
 		if cur is MeshInstance3D:
 			var mi := cur as MeshInstance3D
-			var surf_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
-			for s in range(surf_count):
-				var base_mat := mi.get_active_material(s)
-				var mat := (base_mat.duplicate() if base_mat is StandardMaterial3D else StandardMaterial3D.new()) as StandardMaterial3D
-				var sname := mi.name.to_lower()
-				if sname.contains("boot") or sname.contains("shoe") or s == 2:
-					mat.albedo_color = boots_col
-				elif sname.contains("pant") or sname.contains("leg") or s == 1:
-					mat.albedo_color = pants_col
-				elif s == 0:
-					mat.albedo_color = jacket_col
-				mat.roughness = rough
-				mi.set_surface_override_material(s, mat)
+			var sname := mi.name.to_lower()
+			# Never tint human skin, eyes, eyebrows, eyelashes, hair, or tactical headgear.
+			if sname.contains("base") or sname.contains("eye") or sname.contains("brow") or sname.contains("lash") \
+					or sname.contains("hair") or sname.contains("short") or sname.contains("bob") \
+					or sname.contains("braid") or sname.contains("ponytail") or sname.contains("afro") \
+					or sname.contains("headset") or sname.contains("goggle"):
+				mi.set_surface_override_material(0, null)
+			else:
+				var surf_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
+				for s in range(surf_count):
+					var base_mat := mi.get_active_material(s)
+					var mat := (base_mat.duplicate() if base_mat is StandardMaterial3D else StandardMaterial3D.new()) as StandardMaterial3D
+					var has_tex := mat.albedo_texture != null
+					if is_default_outfit and has_tex:
+						mat.albedo_color = Color.WHITE
+					elif sname.contains("boot") or sname.contains("shoe") or s == 2:
+						mat.albedo_color = Color.WHITE.lerp(boots_col, 0.70) if has_tex else boots_col
+					elif sname.contains("pant") or sname.contains("leg") or s == 1:
+						mat.albedo_color = Color.WHITE.lerp(pants_col, 0.65) if has_tex else pants_col
+					elif s == 0:
+						mat.albedo_color = Color.WHITE.lerp(jacket_col, 0.65) if has_tex else jacket_col
+					mat.roughness = rough
+					mi.set_surface_override_material(s, mat)
 		for c in cur.get_children():
 			stack.append(c)
 

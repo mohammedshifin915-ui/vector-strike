@@ -1,16 +1,16 @@
 class_name CharacterRegistry
 extends RefCounted
-## Authoritative registry of selectable VECTOR STRIKE characters (Male & Female operators).
+## Authoritative registry of selectable VECTOR STRIKE characters (3 Male, 3 Female realistic human operators).
 
 const CHARACTERS := {
 	"op_vanguard_m": {
 		"id": "op_vanguard_m",
 		"name": "VANGUARD",
 		"gender": "MALE",
-		"bio": "Frontline tactical breacher equipped with armored combat gear.",
-		"model_path": "res://assets/characters/swat_operator.glb",
+		"bio": "Frontline tactical breacher equipped with olive plate carrier and combat comms.",
+		"model_path": "res://assets/characters/humans/op_vanguard_m.glb",
 		"body_scale": Vector3(1.0, 1.0, 1.0),
-		"primary_tint": Color(0.24, 0.28, 0.34),
+		"primary_tint": Color(0.28, 0.33, 0.24),
 		"default_outfit": "outfit_default",
 	},
 	"op_ghost_m": {
@@ -18,34 +18,61 @@ const CHARACTERS := {
 		"name": "SPECTRE",
 		"gender": "MALE",
 		"bio": "Recon specialist trained for urban infiltration and long-range overwatch.",
-		"model_path": "res://assets/characters/bot_trooper.glb",
-		"body_scale": Vector3(1.03, 1.01, 1.03),
-		"primary_tint": Color(0.32, 0.30, 0.25),
-		"default_outfit": "outfit_urban_night",
+		"model_path": "res://assets/characters/humans/op_ghost_m.glb",
+		"body_scale": Vector3(1.0, 1.0, 1.0),
+		"primary_tint": Color(0.22, 0.26, 0.32),
+		"default_outfit": "outfit_default",
+	},
+	"op_atlas_m": {
+		"id": "op_atlas_m",
+		"name": "ATLAS",
+		"gender": "MALE",
+		"bio": "Heavy assault operator outfitted for arid desert operations.",
+		"model_path": "res://assets/characters/humans/op_atlas_m.glb",
+		"body_scale": Vector3(1.0, 1.0, 1.0),
+		"primary_tint": Color(0.54, 0.46, 0.32),
+		"default_outfit": "outfit_default",
 	},
 	"op_valkyrie_f": {
 		"id": "op_valkyrie_f",
 		"name": "VALKYRIE",
 		"gender": "FEMALE",
 		"bio": "High-mobility assault operative specialized in rapid flanking.",
-		"model_path": "res://assets/characters/swat_operator.glb",
-		"body_scale": Vector3(0.93, 0.98, 0.93),
-		"primary_tint": Color(0.20, 0.34, 0.44),
-		"default_outfit": "outfit_arctic_ops",
+		"model_path": "res://assets/characters/humans/op_valkyrie_f.glb",
+		"body_scale": Vector3(1.0, 1.0, 1.0),
+		"primary_tint": Color(0.42, 0.48, 0.54),
+		"default_outfit": "outfit_default",
 	},
 	"op_nova_f": {
 		"id": "op_nova_f",
 		"name": "NOVA",
 		"gender": "FEMALE",
-		"bio": "Close-quarters strike specialist with agile tactical loadout.",
-		"model_path": "res://assets/characters/bot_trooper.glb",
-		"body_scale": Vector3(0.91, 0.97, 0.91),
-		"primary_tint": Color(0.46, 0.20, 0.22),
-		"default_outfit": "outfit_crimson_elite",
+		"bio": "Close-quarters strike specialist with agile stealth tactical loadout.",
+		"model_path": "res://assets/characters/humans/op_nova_f.glb",
+		"body_scale": Vector3(1.0, 1.0, 1.0),
+		"primary_tint": Color(0.24, 0.22, 0.26),
+		"default_outfit": "outfit_default",
+	},
+	"op_kira_f": {
+		"id": "op_kira_f",
+		"name": "KIRA",
+		"gender": "FEMALE",
+		"bio": "Field tactical specialist equipped with ranger combat fatigues and plate armor.",
+		"model_path": "res://assets/characters/humans/op_kira_f.glb",
+		"body_scale": Vector3(1.0, 1.0, 1.0),
+		"primary_tint": Color(0.32, 0.38, 0.26),
+		"default_outfit": "outfit_default",
 	},
 }
 
-const ORDERED_IDS := ["op_vanguard_m", "op_ghost_m", "op_valkyrie_f", "op_nova_f"]
+const ORDERED_IDS := [
+	"op_vanguard_m",
+	"op_ghost_m",
+	"op_atlas_m",
+	"op_valkyrie_f",
+	"op_nova_f",
+	"op_kira_f",
+]
 
 
 static func is_valid_character(char_id: String) -> bool:

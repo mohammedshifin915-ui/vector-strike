@@ -40,7 +40,7 @@ func _run_all() -> void:
 
 func _test_registries_and_persistence() -> void:
 	var chars := CharacterRegistryScript.get_all_characters()
-	_assert(chars.size() == 4, "Expected 4 characters (2 Male, 2 Female)")
+	_assert(chars.size() == 6, "Expected 6 characters (3 Male, 3 Female)")
 	var males := 0
 	var females := 0
 	for c in chars:
@@ -49,7 +49,7 @@ func _test_registries_and_persistence() -> void:
 		elif str(c["gender"]) == "FEMALE":
 			females += 1
 		_assert(ResourceLoader.exists(str(c["model_path"])), "Model missing for %s" % c["id"])
-	_assert(males == 2 and females == 2, "Expected 2 Male and 2 Female characters")
+	_assert(males == 3 and females == 3, "Expected 3 Male and 3 Female characters")
 
 	var custom := {
 		"character_id": "op_valkyrie_f",
