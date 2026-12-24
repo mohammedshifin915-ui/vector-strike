@@ -134,8 +134,16 @@ func _run_cycles() -> void:
 				if bot.health_component != null:
 					bot.health_component.is_dead = false
 					bot.health_component.current_health = 100.0
-				bot.global_position = restarted_player.global_position + Vector3(0.0, 0.0, -1.5)
+				if bot.weapon_controller != null:
+					bot.weapon_controller._is_reloading = false
+					var w_idx: int = bot.weapon_controller._current_index
+					if w_idx >= 0 and w_idx < bot.weapon_controller._mag_ammo.size():
+						bot.weapon_controller._mag_ammo[w_idx] = 10
+				bot.team_id = 2 if restarted_player.team_id == 1 else 0
+				bot.global_position = restarted_player.global_position + Vector3(0.8, 0.0, 0.0)
 				await get_tree().physics_frame
+				bot_ctrl._current_target = null
+				bot_ctrl.current_state = BotController.AIState.PATROL
 				bot_ctrl._evaluate_state()
 				if bot_ctrl._current_target == null or bot_ctrl._current_target == bot:
 					errors.append("Cycle %d: Bot failed to acquire any opponent target." % cycle)

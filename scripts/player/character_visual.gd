@@ -4,6 +4,8 @@ extends Node3D
 ## procedural Crouch/Prone bone poses, and RightHand weapon socket.
 
 const COMBAT_ANIMS_PATH := "res://assets/animations/humanoid_combat_anims.res"
+const CharacterRegistryScript := preload("res://scripts/characters/character_registry.gd")
+const CosmeticRegistryScript := preload("res://scripts/characters/cosmetic_registry.gd")
 const UPPER_BODY_BONES := [
 	"Spine", "Chest", "UpperChest", "Neck", "Head",
 	"LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
@@ -34,10 +36,14 @@ var _heal_weight: float = 0.0
 var _recoil_kick: float = 0.0
 
 var _bone_indices: Dictionary = {}
+var _current_model_path: String = ""
+var _current_customization: Dictionary = {}
+var _accessory_nodes: Array[Node] = []
 
 
 func _ready() -> void:
 	if model_scene != null:
+		_current_model_path = model_scene.resource_path
 		_setup_character(model_scene)
 
 
@@ -111,10 +117,13 @@ func _cache_bone_indices() -> void:
 
 
 func _setup_weapon_socket() -> void:
-	weapon_socket = Marker3D.new()
-	weapon_socket.name = "WeaponSocket"
-	add_child(weapon_socket)
+	if weapon_socket == null:
+		weapon_socket = Marker3D.new()
+		weapon_socket.name = "WeaponSocket"
+		add_child(weapon_socket)
 
+	if _hand_anchor != null and is_instance_valid(_hand_anchor):
+		_hand_anchor.queue_free()
 	_hand_anchor = Marker3D.new()
 	_hand_anchor.name = "HandAnchor"
 	if _skeleton != null and _skeleton.find_bone("RightHand") != -1:
@@ -125,6 +134,173 @@ func _setup_weapon_socket() -> void:
 		bone_att.add_child(_hand_anchor)
 	else:
 		add_child(_hand_anchor)
+
+
+func apply_customization(raw_cfg: Dictionary) -> void:
+	var cfg := CosmeticRegistryScript.sanitize_loadout(raw_cfg)
+	_current_customization = cfg
+	var char_meta := CharacterRegistryScript.get_character(str(cfg["character_id"]))
+	var target_path := str(char_meta.get("model_path", ""))
+	if not target_path.is_empty() and target_path != _current_model_path and ResourceLoader.exists(target_path):
+		var new_scene := ResourceLoader.load(target_path) as PackedScene
+		if new_scene != null:
+			if _model_root != null:
+				_model_root.queue_free()
+				_model_root = null
+			_anim_tree = null
+			_anim_player = null
+			_skeleton = null
+			_state_machine = null
+			_current_model_path = target_path
+			model_scene = new_scene
+			_setup_character(new_scene)
+
+	if _model_root != null:
+		var bscale: Vector3 = char_meta.get("body_scale", Vector3.ONE)
+		_model_root.scale = bscale
+
+	if not GameStateManager.is_dedicated_server:
+		_apply_outfit_colors(str(cfg["outfit_id"]))
+		_rebuild_accessories(cfg)
+
+
+func get_customization() -> Dictionary:
+	return _current_customization.duplicate()
+
+
+func _apply_outfit_colors(outfit_id: String) -> void:
+	if _model_root == null:
+		return
+	var outfit := CosmeticRegistryScript.get_outfit(outfit_id)
+	var jacket_col: Color = outfit.get("jacket", Color(0.24, 0.27, 0.32))
+	var pants_col: Color = outfit.get("pants", Color(0.18, 0.20, 0.23))
+	var boots_col: Color = outfit.get("boots", Color(0.10, 0.10, 0.11))
+	var rough := float(outfit.get("roughness", 0.72))
+
+	var stack: Array[Node] = [_model_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi := cur as MeshInstance3D
+			var surf_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
+			for s in range(surf_count):
+				var base_mat := mi.get_active_material(s)
+				var mat := (base_mat.duplicate() if base_mat is StandardMaterial3D else StandardMaterial3D.new()) as StandardMaterial3D
+				var sname := mi.name.to_lower()
+				if sname.contains("boot") or sname.contains("shoe") or s == 2:
+					mat.albedo_color = boots_col
+				elif sname.contains("pant") or sname.contains("leg") or s == 1:
+					mat.albedo_color = pants_col
+				elif s == 0:
+					mat.albedo_color = jacket_col
+				mat.roughness = rough
+				mi.set_surface_override_material(s, mat)
+		for c in cur.get_children():
+			stack.append(c)
+
+
+func _rebuild_accessories(cfg: Dictionary) -> void:
+	for n in _accessory_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	_accessory_nodes.clear()
+	if _skeleton == null:
+		return
+
+	var head_id := str(cfg.get("head", "none"))
+	var face_id := str(cfg.get("face", "none"))
+	var back_id := str(cfg.get("back", "none"))
+	var vest_id := str(cfg.get("vest", "none"))
+
+	if head_id != "none" or face_id != "none":
+		var head_bone := _find_bone_name(["Head", "Neck"])
+		if not head_bone.is_empty():
+			var att := _attach_to_bone(head_bone, "HeadCosmetics")
+			if head_id != "none":
+				_build_head_accessory(att, head_id)
+			if face_id != "none":
+				_build_face_accessory(att, face_id)
+
+	if back_id != "none" or vest_id != "none":
+		var chest_bone := _find_bone_name(["Chest", "UpperChest", "Spine"])
+		if not chest_bone.is_empty():
+			var att2 := _attach_to_bone(chest_bone, "TorsoCosmetics")
+			if back_id != "none":
+				_build_back_accessory(att2, back_id)
+			if vest_id != "none":
+				_build_vest_accessory(att2, vest_id)
+
+
+func _find_bone_name(candidates: Array[String]) -> String:
+	for b in candidates:
+		if _skeleton.find_bone(b) != -1:
+			return b
+	return ""
+
+
+func _attach_to_bone(bone_name: String, node_name: String) -> BoneAttachment3D:
+	var att := BoneAttachment3D.new()
+	att.name = node_name
+	att.bone_name = bone_name
+	_skeleton.add_child(att)
+	_accessory_nodes.append(att)
+	return att
+
+
+func _add_acc_box(parent: Node3D, sz: Vector3, pos: Vector3, col: Color, met: float = 0.25, rough: float = 0.55) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.position = pos
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.metallic = met
+	m.roughness = rough
+	mi.material_override = m
+	parent.add_child(mi)
+
+
+func _build_head_accessory(att: BoneAttachment3D, head_id: String) -> void:
+	match head_id:
+		"helmet_tactical":
+			_add_acc_box(att, Vector3(0.24, 0.16, 0.26), Vector3(0, 0.14, 0.0), Color(0.22, 0.25, 0.22), 0.3, 0.5)
+			_add_acc_box(att, Vector3(0.08, 0.05, 0.05), Vector3(0, 0.17, 0.14), Color(0.14, 0.15, 0.17), 0.6, 0.4)
+		"cap_operator":
+			_add_acc_box(att, Vector3(0.21, 0.10, 0.22), Vector3(0, 0.14, 0.0), Color(0.34, 0.30, 0.24), 0.0, 0.85)
+			_add_acc_box(att, Vector3(0.19, 0.025, 0.12), Vector3(0, 0.11, 0.14), Color(0.28, 0.24, 0.19), 0.0, 0.85)
+		"helmet_heavy":
+			_add_acc_box(att, Vector3(0.26, 0.19, 0.28), Vector3(0, 0.13, 0.0), Color(0.15, 0.17, 0.20), 0.45, 0.4)
+			_add_acc_box(att, Vector3(0.22, 0.08, 0.04), Vector3(0, 0.09, 0.14), Color(0.12, 0.28, 0.36), 0.5, 0.15)
+
+
+func _build_face_accessory(att: BoneAttachment3D, face_id: String) -> void:
+	match face_id:
+		"glasses_tactical":
+			_add_acc_box(att, Vector3(0.18, 0.045, 0.04), Vector3(0, 0.07, 0.125), Color(0.10, 0.20, 0.28), 0.4, 0.15)
+		"mask_stealth":
+			_add_acc_box(att, Vector3(0.16, 0.09, 0.07), Vector3(0, 0.01, 0.115), Color(0.14, 0.15, 0.17), 0.1, 0.75)
+		"goggles_nvg":
+			_add_acc_box(att, Vector3(0.20, 0.06, 0.06), Vector3(0, 0.08, 0.125), Color(0.16, 0.38, 0.30), 0.5, 0.2)
+
+
+func _build_back_accessory(att: BoneAttachment3D, back_id: String) -> void:
+	match back_id:
+		"pack_assault":
+			_add_acc_box(att, Vector3(0.28, 0.38, 0.16), Vector3(0, 0.06, -0.18), Color(0.28, 0.30, 0.24), 0.1, 0.8)
+			_add_acc_box(att, Vector3(0.22, 0.14, 0.06), Vector3(0, -0.02, -0.27), Color(0.22, 0.24, 0.19), 0.1, 0.8)
+		"pack_comms":
+			_add_acc_box(att, Vector3(0.24, 0.32, 0.15), Vector3(0, 0.06, -0.18), Color(0.20, 0.22, 0.25), 0.4, 0.55)
+			_add_acc_box(att, Vector3(0.025, 0.36, 0.025), Vector3(0.09, 0.34, -0.20), Color(0.12, 0.12, 0.13), 0.7, 0.3)
+
+
+func _build_vest_accessory(att: BoneAttachment3D, vest_id: String) -> void:
+	match vest_id:
+		"vest_plate":
+			_add_acc_box(att, Vector3(0.32, 0.30, 0.24), Vector3(0, 0.05, 0.02), Color(0.24, 0.26, 0.22), 0.15, 0.75)
+			_add_acc_box(att, Vector3(0.24, 0.10, 0.06), Vector3(0, -0.02, 0.15), Color(0.18, 0.20, 0.17), 0.1, 0.8)
+		"vest_light":
+			_add_acc_box(att, Vector3(0.28, 0.16, 0.22), Vector3(0, 0.04, 0.02), Color(0.32, 0.28, 0.22), 0.1, 0.8)
 
 
 func _setup_animation_tree() -> void:

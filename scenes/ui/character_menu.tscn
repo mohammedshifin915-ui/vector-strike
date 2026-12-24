@@ -1,0 +1,168 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/character_menu.gd" id="1_cm"]
+
+[node name="CharacterMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_cm")
+
+[node name="BG" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.07, 0.1, 1)
+
+[node name="RootPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = 16.0
+offset_right = -28.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="RootPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderLabel" type="Label" parent="RootPanel/VBox"]
+layout_mode = 2
+text = "OPERATOR LOADOUT & CHARACTER CUSTOMIZATION"
+horizontal_alignment = 1
+
+[node name="BodyRow" type="HBoxContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+
+[node name="PreviewPanel" type="PanelContainer" parent="RootPanel/VBox/BodyRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="RootPanel/VBox/BodyRow/PreviewPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ViewportContainer" type="SubViewportContainer" parent="RootPanel/VBox/BodyRow/PreviewPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+stretch = true
+
+[node name="SubViewport" type="SubViewport" parent="RootPanel/VBox/BodyRow/PreviewPanel/VBox/ViewportContainer"]
+own_world_3d = true
+handle_input_locally = false
+size = Vector2i(480, 420)
+render_target_update_mode = 4
+
+[node name="RotateHint" type="Label" parent="RootPanel/VBox/BodyRow/PreviewPanel/VBox"]
+modulate = Color(0.75, 0.82, 0.92, 1)
+layout_mode = 2
+text = "DRAG CHARACTER TO ROTATE 360°"
+horizontal_alignment = 1
+
+[node name="ControlsPanel" type="PanelContainer" parent="RootPanel/VBox/BodyRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="RootPanel/VBox/BodyRow/ControlsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CharHeader" type="Label" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox"]
+layout_mode = 2
+text = "SELECT OPERATOR (MALE / FEMALE)"
+
+[node name="CharButtonsRow" type="GridContainer" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="BioLabel" type="Label" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox"]
+modulate = Color(0.8, 0.86, 0.94, 1)
+layout_mode = 2
+text = "Frontline tactical breacher."
+autowrap_mode = 2
+
+[node name="CosmeticGrid" type="GridContainer" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="OutfitLabel" type="Label" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox/CosmeticGrid"]
+layout_mode = 2
+text = "OUTFIT:"
+
+[node name="OutfitOption" type="OptionButton" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox/CosmeticGrid"]
+custom_minimum_size = Vector2(210, 38)
+layout_mode = 2
+
+[node name="HeadLabel" type="Label" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox/CosmeticGrid"]
+layout_mode = 2
+text = "HEADGEAR:"
+
+[node name="HeadOption" type="OptionButton" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox/CosmeticGrid"]
+custom_minimum_size = Vector2(210, 38)
+layout_mode = 2
+
+[node name="FaceLabel" type="Label" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox/CosmeticGrid"]
+layout_mode = 2
+text = "EYEWEAR / MASK:"
+
+[node name="FaceOption" type="OptionButton" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox/CosmeticGrid"]
+custom_minimum_size = Vector2(210, 38)
+layout_mode = 2
+
+[node name="BackLabel" type="Label" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox/CosmeticGrid"]
+layout_mode = 2
+text = "BACKPACK:"
+
+[node name="BackOption" type="OptionButton" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox/CosmeticGrid"]
+custom_minimum_size = Vector2(210, 38)
+layout_mode = 2
+
+[node name="VestLabel" type="Label" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox/CosmeticGrid"]
+layout_mode = 2
+text = "TACTICAL VEST:"
+
+[node name="VestOption" type="OptionButton" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox/CosmeticGrid"]
+custom_minimum_size = Vector2(210, 38)
+layout_mode = 2
+
+[node name="EquippedLabel" type="Label" parent="RootPanel/VBox/BodyRow/ControlsPanel/VBox"]
+modulate = Color(0.95, 0.78, 0.35, 1)
+layout_mode = 2
+size_flags_vertical = 3
+text = "EQUIPPED: ..."
+vertical_alignment = 2
+autowrap_mode = 2
+
+[node name="FooterRow" type="HBoxContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BackButton" type="Button" parent="RootPanel/VBox/FooterRow"]
+custom_minimum_size = Vector2(180, 48)
+layout_mode = 2
+text = "BACK"
+
+[node name="Spacer" type="Control" parent="RootPanel/VBox/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SaveButton" type="Button" parent="RootPanel/VBox/FooterRow"]
+custom_minimum_size = Vector2(220, 48)
+layout_mode = 2
+text = "SAVE & EQUIP"

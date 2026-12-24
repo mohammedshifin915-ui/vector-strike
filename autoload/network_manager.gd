@@ -169,7 +169,12 @@ func host_room(
 	if not GameStateManager.is_dedicated_server:
 		var pname := str(PlayerManager.local_profile.get("display_name", "Host"))
 		var host_team := 1 if initial_mode == NetworkProtocol.GameMode.TEAM_DEATHMATCH else 0
-		room_players[1] = {"name": pname, "ready": true, "team_id": host_team}
+		room_players[1] = {
+			"name": pname,
+			"ready": true,
+			"team_id": host_team,
+			"customization": PlayerManager.get_character_loadout(),
+		}
 
 	_set_state(ConnectionState.HOSTING, "Hosting %s (%s) on UDP %d (max %d)" % [clean_sname, resolved_id, port, clamped_cap])
 	_log_server("server_started", {"server_name": clean_sname, "room_id": resolved_id, "port": port, "max_players": clamped_cap})
@@ -417,7 +422,7 @@ func client_host_closed_room(reason: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func server_register_client(player_name: String, requested_room_id: String = "") -> void:
+func server_register_client(player_name: String, requested_room_id: String = "", customization: Dictionary = {}) -> void:
 	if not multiplayer.is_server():
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
@@ -443,7 +448,8 @@ func server_register_client(player_name: String, requested_room_id: String = "")
 		existing_team = _assign_balanced_team(sender_id)
 	elif int(room_info.get("game_mode", NetworkProtocol.GameMode.DEATHMATCH)) != NetworkProtocol.GameMode.TEAM_DEATHMATCH:
 		existing_team = 0
-	room_players[sender_id] = {"name": clean_name, "ready": false, "team_id": existing_team}
+	var clean_cust := PlayerManager.CosmeticRegistryScript.sanitize_loadout(customization)
+	room_players[sender_id] = {"name": clean_name, "ready": false, "team_id": existing_team, "customization": clean_cust}
 	_log_server("peer_registered", {"peer_id": sender_id, "name": clean_name, "team_id": existing_team})
 	_broadcast_room_state()
 	_sync_lobby_to_supabase(false)
@@ -572,7 +578,7 @@ func _handle_server_peer_departure(peer_id: int, reason: String) -> void:
 func _on_connected_to_server() -> void:
 	_set_state(ConnectionState.CONNECTED, "Connected to %s:%d" % [_last_host, _last_port])
 	var pname := str(PlayerManager.local_profile.get("display_name", "Pilot"))
-	server_register_client.rpc_id(1, pname, _expected_room_id)
+	server_register_client.rpc_id(1, pname, _expected_room_id, PlayerManager.get_character_loadout())
 
 
 func _on_connection_failed() -> void:

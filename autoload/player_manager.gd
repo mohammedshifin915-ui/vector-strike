@@ -2,8 +2,12 @@ extends Node
 ## Manages local player identity metadata and active match player registry.
 
 signal local_profile_updated(profile: Dictionary)
+signal character_loadout_updated(loadout: Dictionary)
 signal player_registered(peer_id: int, player_node: Node)
 signal player_unregistered(peer_id: int)
+
+const CharacterRegistryScript := preload("res://scripts/characters/character_registry.gd")
+const CosmeticRegistryScript := preload("res://scripts/characters/cosmetic_registry.gd")
 
 var local_profile: Dictionary = {
 	"player_id": "",
@@ -13,7 +17,46 @@ var local_profile: Dictionary = {
 	"is_authenticated": false,
 }
 
+var character_loadout: Dictionary = {
+	"character_id": "op_vanguard_m",
+	"outfit_id": "outfit_default",
+	"head": "helmet_tactical",
+	"face": "none",
+	"back": "none",
+	"vest": "vest_plate",
+}
+
 var _active_players: Dictionary = {} # peer_id (int) -> Node
+
+
+func _ready() -> void:
+	load_character_loadout()
+
+
+func load_character_loadout() -> Dictionary:
+	var raw := {
+		"character_id": ConfigManager.get_value("character", "character_id", "op_vanguard_m"),
+		"outfit_id": ConfigManager.get_value("character", "outfit_id", "outfit_default"),
+		"head": ConfigManager.get_value("character", "head", "helmet_tactical"),
+		"face": ConfigManager.get_value("character", "face", "none"),
+		"back": ConfigManager.get_value("character", "back", "none"),
+		"vest": ConfigManager.get_value("character", "vest", "vest_plate"),
+	}
+	character_loadout = CosmeticRegistryScript.sanitize_loadout(raw)
+	return character_loadout.duplicate()
+
+
+func set_character_loadout(cfg: Dictionary, persist: bool = true) -> Dictionary:
+	character_loadout = CosmeticRegistryScript.sanitize_loadout(cfg)
+	if persist:
+		for k: String in character_loadout.keys():
+			ConfigManager.set_value("character", k, character_loadout[k])
+	character_loadout_updated.emit(character_loadout.duplicate())
+	return character_loadout.duplicate()
+
+
+func get_character_loadout() -> Dictionary:
+	return character_loadout.duplicate()
 
 
 func set_local_profile(profile: Dictionary) -> void:

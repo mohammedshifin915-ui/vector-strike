@@ -8,6 +8,8 @@ const SpawnPointScript := preload("res://scripts/maps/spawn_point.gd")
 const MatchManagerScript := preload("res://scripts/game_modes/match_manager.gd")
 const LootManagerScript := preload("res://scripts/loot/loot_manager.gd")
 const WeaponRegistryScript := preload("res://scripts/weapons/weapon_registry.gd")
+const CharacterRegistryScript := preload("res://scripts/characters/character_registry.gd")
+const CosmeticRegistryScript := preload("res://scripts/characters/cosmetic_registry.gd")
 
 @export var map_id: String = "arena_01"
 @export var map_display_name: String = "DUSTYARD"
@@ -141,7 +143,7 @@ func server_request_spawn() -> void:
 		var existing_node := PlayerManager.get_player(existing_id) as PlayerController
 		if existing_node != null:
 			var yaw := existing_node.visual_root.rotation.y if existing_node.visual_root != null else 0.0
-			rpc_spawn_player.rpc_id(sender_id, existing_id, existing_node.global_position, yaw, existing_node.team_id)
+			rpc_spawn_player.rpc_id(sender_id, existing_id, existing_node.global_position, yaw, existing_node.team_id, existing_node.customization)
 	if PlayerManager.get_player(sender_id) == null:
 		_server_spawn_peer(sender_id)
 	if match_manager != null:
@@ -155,13 +157,15 @@ func _server_spawn_peer(peer_id: int) -> void:
 	for existing in PlayerManager.get_all_players():
 		if existing is Node3D:
 			avoid.append((existing as Node3D).global_position)
-	var team_id := int(NetworkManager.room_players.get(peer_id, {}).get("team_id", 0)) if _is_tdm() else 0
+	var pdata: Dictionary = NetworkManager.room_players.get(peer_id, {})
+	var team_id := int(pdata.get("team_id", 0)) if _is_tdm() else 0
+	var cust: Dictionary = pdata.get("customization", {})
 	var spawn_xform := get_spawn_transform(team_id, avoid)
-	rpc_spawn_player.rpc(peer_id, spawn_xform.origin, spawn_xform.basis.get_euler().y, team_id)
+	rpc_spawn_player.rpc(peer_id, spawn_xform.origin, spawn_xform.basis.get_euler().y, team_id, cust)
 
 
 @rpc("authority", "call_local", "reliable")
-func rpc_spawn_player(peer_id: int, pos: Vector3, yaw: float, team_id: int = 0) -> void:
+func rpc_spawn_player(peer_id: int, pos: Vector3, yaw: float, team_id: int = 0, cust: Dictionary = {}) -> void:
 	if PlayerManager.get_player(peer_id) != null or player_scene == null:
 		return
 	var player := player_scene.instantiate() as PlayerController
@@ -174,6 +178,9 @@ func rpc_spawn_player(peer_id: int, pos: Vector3, yaw: float, team_id: int = 0) 
 	add_child(player)
 	player.set_team(team_id)
 	player.apply_spawn_orientation(yaw)
+	var resolved_cust := cust if not cust.is_empty() else (NetworkManager.room_players.get(peer_id, {}).get("customization", {}) as Dictionary)
+	if not resolved_cust.is_empty():
+		player.apply_customization(resolved_cust)
 	var pname := str(NetworkManager.room_players.get(peer_id, {}).get("name", "Pilot %d" % peer_id))
 	_register_actor_for_match(player, pname)
 
@@ -232,6 +239,16 @@ func _spawn_offline_bots() -> void:
 				bot_ctrl.waypoints = bot_waypoints.duplicate()
 			bot_ctrl.apply_config(BotConfig.create_preset(diff))
 		bot.apply_spawn_orientation(spawn_xform.basis.get_euler().y)
+		var char_ids := CharacterRegistryScript.ORDERED_IDS
+		var outfit_keys := CosmeticRegistryScript.OUTFITS.keys()
+		bot.apply_customization({
+			"character_id": char_ids[i % char_ids.size()],
+			"outfit_id": outfit_keys[i % outfit_keys.size()],
+			"head": "helmet_tactical" if i % 2 == 0 else "cap_operator",
+			"face": "none",
+			"back": "none",
+			"vest": "vest_plate",
+		})
 		if bot.weapon_controller != null:
 			var bot_wids := ["assault_rifle", "smg_viper", "m80_marksman", "shotgun", "sniper_vanguard"]
 			var wid: String = bot_wids[i % bot_wids.size()]
@@ -294,6 +311,7 @@ func spawn_player(peer_id: int, team_id: int = 0) -> PlayerController:
 	add_child(player)
 	player.set_team(team_id)
 	player.apply_spawn_orientation(spawn_xform.basis.get_euler().y)
+	player.apply_customization(PlayerManager.get_character_loadout())
 	_register_actor_for_match(player, "You")
 	return player
 

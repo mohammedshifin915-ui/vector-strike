@@ -71,6 +71,7 @@ var _crosshair_enemy: Node3D = null
 var _assist_target: Node3D = null
 var _last_crosshair_on_enemy: bool = false
 var medkit_count: int = 2
+var customization: Dictionary = {}
 var is_healing: bool = false
 var _heal_timer: float = 0.0
 var _heal_duration: float = 3.5
@@ -854,6 +855,19 @@ func _find_loot_manager() -> LootManager:
 	if cur != null:
 		return cur.get_node_or_null("LootManager") as LootManager
 	return null
+
+
+func apply_customization(cfg: Dictionary) -> void:
+	customization = PlayerManager.CosmeticRegistryScript.sanitize_loadout(cfg)
+	if visual_root != null:
+		visual_root.apply_customization(customization)
+		if weapon_controller != null and visual_root.weapon_socket != null:
+			weapon_controller.bind_socket(visual_root.weapon_socket)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_sync_customization(cfg: Dictionary) -> void:
+	apply_customization(cfg)
 
 
 @rpc("authority", "call_remote", "reliable")

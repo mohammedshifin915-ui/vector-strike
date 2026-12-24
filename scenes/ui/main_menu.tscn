@@ -50,6 +50,11 @@ custom_minimum_size = Vector2(0, 52)
 layout_mode = 2
 text = "PLAY"
 
+[node name="CharacterButton" type="Button" parent="CenterBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "CHARACTER"
+
 [node name="LobbyButton" type="Button" parent="CenterBox"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2

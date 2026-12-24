@@ -189,6 +189,9 @@ func _gen_weapon_resources() -> void:
 	smg.recoil_yaw_deg = 0.55
 	smg.kickback_distance = 0.032
 	smg.is_automatic = true
+	smg.model_scale = Vector3(15.0, 15.0, 15.0)
+	smg.model_offset = Vector3(0.0, 0.02, -0.10)
+	smg.model_rotation_deg = Vector3.ZERO
 	smg.model_scene = load("%s/smg_viper.tscn" % WPN_SCENE_DIR)
 	smg.fire_sfx = load("%s/sfx_smg.wav" % AUDIO_DIR)
 	smg.reload_sfx = reload_sfx
@@ -211,6 +214,9 @@ func _gen_weapon_resources() -> void:
 	m80.recoil_yaw_deg = 0.5
 	m80.kickback_distance = 0.065
 	m80.is_automatic = false
+	m80.model_scale = Vector3(20.0, 20.0, 20.0)
+	m80.model_offset = Vector3(0.0, 0.02, -0.14)
+	m80.model_rotation_deg = Vector3.ZERO
 	m80.model_scene = load("%s/m80_marksman.tscn" % WPN_SCENE_DIR)
 	m80.fire_sfx = load("%s/sfx_m80.wav" % AUDIO_DIR)
 	m80.reload_sfx = reload_sfx
@@ -233,6 +239,9 @@ func _gen_weapon_resources() -> void:
 	sniper.recoil_yaw_deg = 0.7
 	sniper.kickback_distance = 0.095
 	sniper.is_automatic = false
+	sniper.model_scale = Vector3(20.0, 20.0, 20.0)
+	sniper.model_offset = Vector3(0.0, 0.02, -0.16)
+	sniper.model_rotation_deg = Vector3.ZERO
 	sniper.model_scene = load("%s/sniper_vanguard.tscn" % WPN_SCENE_DIR)
 	sniper.fire_sfx = load("%s/sfx_sniper.wav" % AUDIO_DIR)
 	sniper.reload_sfx = reload_sfx

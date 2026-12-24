@@ -44,8 +44,12 @@ func has_line_of_sight(from_node: Node3D, to_node: Node3D) -> bool:
 		var start := from_node.global_position + Vector3(0.0, height_offset, 0.0)
 		var end := to_node.global_position + Vector3(0.0, height_offset, 0.0)
 		var query := PhysicsRayQueryParameters3D.create(start, end, los_collision_mask)
+		var excl: Array[RID] = []
 		if from_node is CollisionObject3D:
-			query.exclude = [(from_node as CollisionObject3D).get_rid()]
+			excl.append((from_node as CollisionObject3D).get_rid())
+		if to_node is CollisionObject3D:
+			excl.append((to_node as CollisionObject3D).get_rid())
+		query.exclude = excl
 		if space.intersect_ray(query).is_empty():
 			return true
 	return false
