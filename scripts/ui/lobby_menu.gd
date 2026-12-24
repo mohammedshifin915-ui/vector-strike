@@ -117,6 +117,7 @@ func _ready() -> void:
 	_refresh_ui()
 	if not NetworkManager.last_error.is_empty():
 		_show_validation_error(NetworkManager.last_error)
+	AudioManager.call_deferred("bind_menu_ui_sounds", self)
 
 
 func _exit_tree() -> void:
@@ -155,6 +156,7 @@ func _parse_port_input() -> int:
 
 
 func _show_validation_error(msg: String) -> void:
+	AudioManager.play_ui_sfx("error")
 	if status_label != null:
 		status_label.text = "Status: %s" % msg
 		status_label.modulate = Color(1.0, 0.42, 0.38)

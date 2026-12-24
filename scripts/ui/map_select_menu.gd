@@ -69,6 +69,7 @@ func _ready() -> void:
 	if not MapRegistryScript.is_valid_map(initial):
 		initial = "arena_01"
 	select_map(initial)
+	AudioManager.call_deferred("bind_menu_ui_sounds", self)
 
 
 func _init_card_styles() -> void:

@@ -42,6 +42,7 @@ func _ready() -> void:
 	_back_button.pressed.connect(_on_back_pressed)
 	_start_button.pressed.connect(_on_start_pressed)
 	_refresh_mode_cards()
+	AudioManager.call_deferred("bind_menu_ui_sounds", self)
 
 
 func _init_card_styles() -> void:

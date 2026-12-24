@@ -8,11 +8,25 @@ const BUS_MASTER := "Master"
 const BUS_MUSIC := "Music"
 const BUS_SFX := "SFX"
 
+const UI_SFX_PATHS := {
+	"tap": "res://assets/audio/ui/ui_tap.wav",
+	"nav": "res://assets/audio/ui/ui_nav.wav",
+	"back": "res://assets/audio/ui/ui_back.wav",
+	"toggle_on": "res://assets/audio/ui/ui_toggle_on.wav",
+	"toggle_off": "res://assets/audio/ui/ui_toggle_off.wav",
+	"slider": "res://assets/audio/ui/ui_slider.wav",
+	"confirm": "res://assets/audio/ui/ui_confirm.wav",
+	"error": "res://assets/audio/ui/ui_error.wav",
+}
+
 var _players_2d: Array[AudioStreamPlayer] = []
 var _players_3d: Array[AudioStreamPlayer3D] = []
 var _music_player: AudioStreamPlayer
 var _menu_theme_stream: AudioStream
 var _in_gameplay: bool = false
+var _ui_streams: Dictionary = {}
+var _ui_last_play_ms: Dictionary = {}
+var _ui_bound_ids: Dictionary = {}
 
 
 func _ready() -> void:
@@ -21,6 +35,7 @@ func _ready() -> void:
 
 	_init_buses()
 	_init_pools()
+	_init_ui_sfx()
 	ConfigManager.config_changed.connect(_on_config_changed)
 	ConfigManager.config_loaded.connect(_apply_audio_settings)
 	SceneManager.scene_changing.connect(_on_scene_changing)
@@ -133,6 +148,79 @@ func get_music_player() -> AudioStreamPlayer:
 	return _music_player
 
 
+func _init_ui_sfx() -> void:
+	for k: String in UI_SFX_PATHS.keys():
+		var p := str(UI_SFX_PATHS[k])
+		if ResourceLoader.exists(p):
+			_ui_streams[k] = ResourceLoader.load(p) as AudioStream
+
+
+func play_ui_sfx(sfx_id: String = "tap") -> void:
+	if GameStateManager.is_dedicated_server:
+		return
+	if not bool(ConfigManager.get_value("audio", "sfx_enabled", true)):
+		return
+	var stream := _ui_streams.get(sfx_id, _ui_streams.get("tap", null)) as AudioStream
+	if stream == null:
+		return
+	var now_ms := Time.get_ticks_msec()
+	var cooldown_ms := 90 if sfx_id == "slider" else 55
+	var prev_ms := int(_ui_last_play_ms.get(sfx_id, -1000))
+	if now_ms - prev_ms < cooldown_ms:
+		return
+	_ui_last_play_ms[sfx_id] = now_ms
+	var vol_db := -12.0 if sfx_id == "slider" else -4.0
+	play_sfx_2d(stream, vol_db, 1.0)
+
+
+func bind_menu_ui_sounds(root: Node) -> void:
+	if root == null or GameStateManager.is_dedicated_server or _in_gameplay:
+		return
+	if root is TouchHUD:
+		return
+	_bind_menu_node_recursive(root)
+
+
+func _bind_menu_node_recursive(node: Node) -> void:
+	if node == null or node is TouchHUD:
+		return
+	var iid := node.get_instance_id()
+	if not _ui_bound_ids.has(iid):
+		_ui_bound_ids[iid] = true
+		if node is CheckButton:
+			var cb := node as CheckButton
+			cb.toggled.connect(func(on: bool): play_ui_sfx("toggle_on" if on else "toggle_off"))
+		elif node is OptionButton:
+			var ob := node as OptionButton
+			ob.pressed.connect(func(): play_ui_sfx("tap"))
+			ob.item_selected.connect(func(_idx: int): play_ui_sfx("confirm"))
+		elif node is HSlider:
+			var sl := node as HSlider
+			sl.value_changed.connect(func(_v: float): play_ui_sfx("slider"))
+		elif node is ItemList:
+			var il := node as ItemList
+			il.item_selected.connect(func(_idx: int): play_ui_sfx("tap"))
+		elif node is Button:
+			var btn := node as Button
+			var tag := _classify_menu_button(btn)
+			btn.pressed.connect(func(): play_ui_sfx(tag))
+
+	for child in node.get_children():
+		_bind_menu_node_recursive(child)
+
+
+func _classify_menu_button(btn: Button) -> String:
+	var n := btn.name.to_lower()
+	var t := btn.text.to_lower()
+	if n.contains("back") or n.contains("cancel") or n.contains("quit") or n.contains("exit") or t.contains("back") or t.contains("cancel") or t.contains("quit"):
+		return "back"
+	if n.contains("save") or n.contains("apply") or n.contains("start") or n.contains("create") or n.contains("join") or n.contains("play") or n.contains("confirm") or t.contains("save") or t.contains("apply") or t.contains("start") or t.contains("ready"):
+		return "confirm"
+	if n.contains("character") or n.contains("lobby") or n.contains("settings"):
+		return "nav"
+	return "tap"
+
+
 func _on_scene_changing(target_path: String) -> void:
 	if target_path.begins_with("res://scenes/maps/"):
 		_in_gameplay = true
@@ -154,6 +242,7 @@ func _on_scene_changed(scene_root: Node) -> void:
 	elif path.begins_with("res://scenes/ui/"):
 		_in_gameplay = false
 		ensure_menu_music(true)
+		call_deferred("bind_menu_ui_sounds", scene_root)
 
 
 func _on_config_changed(section: String, _key: String, _value: Variant) -> void:

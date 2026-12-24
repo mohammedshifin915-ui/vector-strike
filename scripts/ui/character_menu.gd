@@ -42,6 +42,7 @@ func _ready() -> void:
 	_vest_option.item_selected.connect(_on_cosmetic_changed)
 	_back_button.pressed.connect(_on_back_pressed)
 	_save_button.pressed.connect(_on_save_pressed)
+	AudioManager.call_deferred("bind_menu_ui_sounds", self)
 
 
 func _setup_preview_stage() -> void:

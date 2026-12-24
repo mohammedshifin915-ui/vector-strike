@@ -42,6 +42,7 @@ func _ready() -> void:
 	_apply_graphics_button.pressed.connect(_on_apply_graphics_pressed)
 	_back_button.pressed.connect(_on_back_pressed)
 	_reset_button.pressed.connect(_on_reset_pressed)
+	AudioManager.call_deferred("bind_menu_ui_sounds", self)
 
 
 func _populate_options() -> void:

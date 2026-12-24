@@ -28,6 +28,7 @@ func _ready() -> void:
 		quit_button.pressed.connect(_on_quit_pressed)
 		if OS.has_feature("android"):
 			quit_button.visible = false
+	AudioManager.call_deferred("bind_menu_ui_sounds", self)
 
 
 func _on_play_pressed() -> void:
