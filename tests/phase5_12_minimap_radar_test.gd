@@ -27,7 +27,7 @@ func _ready() -> void:
 	var wp := hud.get_node_or_null("Root/WeaponPanel") as Control
 	_assert(wp != null and not wp.get_global_rect().intersects(hud.minimap.get_global_rect()), "WeaponPanel overlaps TacticalMinimap")
 
-	# Test all 4 maps for obstacle/bounds extraction
+	# Test all 4 maps for their own TouchHUD minimap/damage_direction/non-overlap and obstacle/bounds extraction
 	for mid in ["arena_01", "arena_02", "arena_03", "arena_04"]:
 		var mps := ResourceLoader.load(MapRegistryScript.get_map_scene(mid)) as PackedScene
 		_assert(mps != null, "Failed to load %s" % mid)
@@ -35,6 +35,13 @@ func _ready() -> void:
 			var inst := mps.instantiate()
 			add_child(inst)
 			await get_tree().process_frame
+			var map_hud := inst.get_node_or_null("TouchHUD") as TouchHUD
+			_assert(map_hud != null, "%s: TouchHUD missing from map scene" % mid)
+			_assert(map_hud != null and map_hud.minimap != null, "%s: TacticalMinimap missing from map TouchHUD" % mid)
+			_assert(map_hud != null and map_hud.minimap != null and map_hud.minimap.visible, "%s: TacticalMinimap not visible on map TouchHUD" % mid)
+			_assert(map_hud != null and map_hud.damage_direction != null, "%s: DamageDirectionIndicator missing from map TouchHUD" % mid)
+			var map_wp := map_hud.get_node_or_null("Root/WeaponPanel") as Control if map_hud != null else null
+			_assert(map_wp != null and map_hud.minimap != null and not map_wp.get_global_rect().intersects(map_hud.minimap.get_global_rect()), "%s: WeaponPanel overlaps TacticalMinimap" % mid)
 			hud.minimap.configure_for_map(inst)
 			_assert(hud.minimap._obstacles.size() > 0, "%s: expected simplified obstacles > 0" % mid)
 			_assert(hud.minimap.map_bounds.size.x >= 80.0 and hud.minimap.map_bounds.size.y >= 80.0, "%s: invalid map_bounds %s" % [mid, hud.minimap.map_bounds])
