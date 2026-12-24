@@ -207,7 +207,7 @@ func _evaluate_state() -> void:
 		return
 
 	if not _is_target_valid(_current_target):
-		_current_target = _perception.find_nearest_target(_body, _body.peer_id)
+		_current_target = _perception.find_nearest_target(_body, _body.peer_id, _body.team_id)
 		if _current_target != null:
 			_last_known_target_pos = _current_target.global_position
 			current_state = AIState.DETECT_PLAYER

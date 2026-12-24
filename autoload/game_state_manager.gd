@@ -19,6 +19,14 @@ var current_state: State = State.BOOT
 var previous_state: State = State.BOOT
 var is_dedicated_server: bool = false
 var selected_map_id: String = "arena_01"
+var match_settings: Dictionary = {
+	"game_mode": NetworkProtocol.GameMode.DEATHMATCH,
+	"duration_sec": 180.0,
+	"kill_limit": 25,
+	"bot_count": 12,
+	"bot_difficulty": "medium",
+	"friendly_fire": false,
+}
 
 
 func _ready() -> void:
@@ -54,6 +62,28 @@ func set_selected_map(map_id: String) -> bool:
 		return false
 	selected_map_id = map_id
 	return true
+
+
+func set_match_settings(cfg: Dictionary) -> Dictionary:
+	var mode_val := int(cfg.get("game_mode", match_settings["game_mode"]))
+	if mode_val != NetworkProtocol.GameMode.DEATHMATCH and mode_val != NetworkProtocol.GameMode.TEAM_DEATHMATCH:
+		mode_val = NetworkProtocol.GameMode.DEATHMATCH
+	var dur := clampf(float(cfg.get("duration_sec", match_settings["duration_sec"])), 30.0, 900.0)
+	var klimit := clampi(int(cfg.get("kill_limit", match_settings["kill_limit"])), 5, 100)
+	var bcount := clampi(int(cfg.get("bot_count", match_settings["bot_count"])), 0, 16)
+	var bdiff := str(cfg.get("bot_difficulty", match_settings["bot_difficulty"])).to_lower().strip_edges()
+	if not (bdiff in ["easy", "medium", "hard"]):
+		bdiff = "medium"
+	var ff := bool(cfg.get("friendly_fire", match_settings["friendly_fire"]))
+	match_settings = {
+		"game_mode": mode_val,
+		"duration_sec": dur,
+		"kill_limit": klimit,
+		"bot_count": bcount,
+		"bot_difficulty": bdiff,
+		"friendly_fire": ff,
+	}
+	return match_settings.duplicate()
 
 
 func is_in_match() -> bool:

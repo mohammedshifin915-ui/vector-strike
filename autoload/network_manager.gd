@@ -34,6 +34,10 @@ var room_info: Dictionary = {
 	"port": NetworkProtocol.DEFAULT_PORT,
 	"max_players": 2,
 	"map_id": "arena_01",
+	"game_mode": NetworkProtocol.GameMode.TEAM_DEATHMATCH,
+	"duration_sec": 180.0,
+	"kill_limit": 25,
+	"friendly_fire": false,
 	"in_match": false,
 }
 var room_players: Dictionary = {} # peer_id (int) -> { "name": String, "ready": bool, "team_id": int }
@@ -139,6 +143,11 @@ func host_room(
 	if (resolved_host_ip.is_empty() or resolved_host_ip == "127.0.0.1") and not GameStateManager.is_dedicated_server:
 		resolved_host_ip = lan_ip
 
+	var initial_mode: int = int(GameStateManager.match_settings.get("game_mode", NetworkProtocol.GameMode.TEAM_DEATHMATCH))
+	var initial_dur: float = clampf(float(GameStateManager.match_settings.get("duration_sec", 180.0)), 30.0, 1800.0)
+	var initial_kl: int = clampi(int(GameStateManager.match_settings.get("kill_limit", 25)), 1, 200)
+	var initial_ff: bool = bool(GameStateManager.match_settings.get("friendly_fire", false))
+
 	room_info = {
 		"server_name": clean_sname,
 		"room_id": resolved_id,
@@ -147,6 +156,10 @@ func host_room(
 		"port": port,
 		"max_players": clamped_cap,
 		"map_id": map_id,
+		"game_mode": initial_mode,
+		"duration_sec": initial_dur,
+		"kill_limit": initial_kl,
+		"friendly_fire": initial_ff,
 		"in_match": false,
 	}
 	room_players.clear()
@@ -155,7 +168,8 @@ func host_room(
 
 	if not GameStateManager.is_dedicated_server:
 		var pname := str(PlayerManager.local_profile.get("display_name", "Host"))
-		room_players[1] = {"name": pname, "ready": true, "team_id": 1}
+		var host_team := 1 if initial_mode == NetworkProtocol.GameMode.TEAM_DEATHMATCH else 0
+		room_players[1] = {"name": pname, "ready": true, "team_id": host_team}
 
 	_set_state(ConnectionState.HOSTING, "Hosting %s (%s) on UDP %d (max %d)" % [clean_sname, resolved_id, port, clamped_cap])
 	_log_server("server_started", {"server_name": clean_sname, "room_id": resolved_id, "port": port, "max_players": clamped_cap})
@@ -301,6 +315,46 @@ func set_host_map(map_id: String) -> bool:
 	return true
 
 
+func set_host_match_settings(game_mode: int, duration_sec: float = 180.0, kill_limit: int = 25, friendly_fire: bool = false) -> bool:
+	if not is_online_match() or not multiplayer.is_server():
+		return false
+	var clamped_mode := NetworkProtocol.GameMode.TEAM_DEATHMATCH if game_mode == NetworkProtocol.GameMode.TEAM_DEATHMATCH else NetworkProtocol.GameMode.DEATHMATCH
+	room_info["game_mode"] = clamped_mode
+	room_info["duration_sec"] = clampf(duration_sec, 30.0, 1800.0)
+	room_info["kill_limit"] = clampi(kill_limit, 1, 200)
+	room_info["friendly_fire"] = friendly_fire if clamped_mode == NetworkProtocol.GameMode.TEAM_DEATHMATCH else false
+	_rebalance_room_teams()
+	_broadcast_room_state()
+	return true
+
+
+func _rebalance_room_teams() -> void:
+	var is_tdm := int(room_info.get("game_mode", NetworkProtocol.GameMode.DEATHMATCH)) == NetworkProtocol.GameMode.TEAM_DEATHMATCH
+	var idx := 0
+	for pid: int in room_players.keys():
+		if not is_tdm:
+			room_players[pid]["team_id"] = 0
+		else:
+			room_players[pid]["team_id"] = 1 if (idx % 2 == 0) else 2
+		idx += 1
+
+
+func _assign_balanced_team(exclude_peer_id: int = -1) -> int:
+	if int(room_info.get("game_mode", NetworkProtocol.GameMode.DEATHMATCH)) != NetworkProtocol.GameMode.TEAM_DEATHMATCH:
+		return 0
+	var blue_count := 0
+	var red_count := 0
+	for pid: int in room_players.keys():
+		if pid == exclude_peer_id:
+			continue
+		var tid := int(room_players[pid].get("team_id", 0))
+		if tid == 1:
+			blue_count += 1
+		elif tid == 2:
+			red_count += 1
+	return 1 if blue_count <= red_count else 2
+
+
 func host_start_match(force: bool = false) -> bool:
 	if not is_online_match() or not multiplayer.is_server():
 		return false
@@ -384,9 +438,13 @@ func server_register_client(player_name: String, requested_room_id: String = "")
 	var clean_name := player_name.strip_edges().substr(0, 24)
 	if clean_name.is_empty():
 		clean_name = "Pilot_%d" % sender_id
-	var team_id := 1 if (room_players.size() % 2 == 0) else 2
-	room_players[sender_id] = {"name": clean_name, "ready": false, "team_id": team_id}
-	_log_server("peer_registered", {"peer_id": sender_id, "name": clean_name, "team_id": team_id})
+	var existing_team := int(room_players[sender_id].get("team_id", 0)) if room_players.has(sender_id) else _assign_balanced_team(sender_id)
+	if int(room_info.get("game_mode", NetworkProtocol.GameMode.DEATHMATCH)) == NetworkProtocol.GameMode.TEAM_DEATHMATCH and existing_team == 0:
+		existing_team = _assign_balanced_team(sender_id)
+	elif int(room_info.get("game_mode", NetworkProtocol.GameMode.DEATHMATCH)) != NetworkProtocol.GameMode.TEAM_DEATHMATCH:
+		existing_team = 0
+	room_players[sender_id] = {"name": clean_name, "ready": false, "team_id": existing_team}
+	_log_server("peer_registered", {"peer_id": sender_id, "name": clean_name, "team_id": existing_team})
 	_broadcast_room_state()
 	_sync_lobby_to_supabase(false)
 	if bool(room_info.get("in_match", false)):
@@ -425,6 +483,12 @@ func client_start_match(scene_path: String) -> void:
 	if not MapRegistryScript.is_valid_scene_path(scene_path):
 		_set_error("Rejected unknown map scene: '%s'." % scene_path)
 		return
+	GameStateManager.set_match_settings({
+		"game_mode": int(room_info.get("game_mode", NetworkProtocol.GameMode.TEAM_DEATHMATCH)),
+		"duration_sec": float(room_info.get("duration_sec", 180.0)),
+		"kill_limit": int(room_info.get("kill_limit", 25)),
+		"friendly_fire": bool(room_info.get("friendly_fire", false)),
+	})
 	GameStateManager.transition_to(GameStateManager.State.PLAYING_ONLINE)
 	match_started.emit(scene_path)
 	SceneManager.change_scene(scene_path)
@@ -482,7 +546,7 @@ func _on_peer_connected(peer_id: int) -> void:
 				_ip_connect_timestamps[remote_ip] = now
 
 		if not room_players.has(peer_id):
-			var team_id := 1 if (room_players.size() % 2 == 0) else 2
+			var team_id := _assign_balanced_team(peer_id)
 			room_players[peer_id] = {"name": "Pilot_%d" % peer_id, "ready": false, "team_id": team_id}
 		_broadcast_room_state()
 	peer_joined.emit(peer_id)

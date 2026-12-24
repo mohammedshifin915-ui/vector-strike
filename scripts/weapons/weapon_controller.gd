@@ -131,6 +131,7 @@ func try_fire(shooter: Node3D, shooter_peer_id: int, ray_origin: Vector3, ray_di
 	if w.fire_sfx != null and shooter != null:
 		AudioManager.play_sfx_3d(w.fire_sfx, shooter.global_position, -2.0, randf_range(0.95, 1.05))
 
+	var ff := bool(GameStateManager.match_settings.get("friendly_fire", false))
 	var hits := CombatResolver.resolve_shot(
 		shooter.get_world_3d(),
 		shooter,
@@ -140,7 +141,8 @@ func try_fire(shooter: Node3D, shooter_peer_id: int, ray_origin: Vector3, ray_di
 		w.max_range,
 		w.damage,
 		w.pellet_count,
-		w.spread_deg
+		w.spread_deg,
+		ff
 	)
 
 	var hit_actor := false

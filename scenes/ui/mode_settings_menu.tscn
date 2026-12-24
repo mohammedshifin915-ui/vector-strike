@@ -1,0 +1,171 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/mode_settings_menu.gd" id="1_ms"]
+
+[node name="ModeSettingsMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_ms")
+
+[node name="BG" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.07, 0.1, 1)
+
+[node name="RootPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = 20.0
+offset_right = -36.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="RootPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderLabel" type="Label" parent="RootPanel/VBox"]
+layout_mode = 2
+text = "SELECT GAME MODE & MATCH SETTINGS"
+horizontal_alignment = 1
+
+[node name="MapLabel" type="Label" parent="RootPanel/VBox"]
+layout_mode = 2
+text = "SELECTED MAP: DUSTYARD (arena_01)"
+horizontal_alignment = 1
+
+[node name="ModeCardsRow" type="HBoxContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+
+[node name="TdmCard" type="PanelContainer" parent="RootPanel/VBox/ModeCardsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="RootPanel/VBox/ModeCardsRow/TdmCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="RootPanel/VBox/ModeCardsRow/TdmCard/VBox"]
+layout_mode = 2
+text = "TEAM DEATHMATCH (TDM)"
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="RootPanel/VBox/ModeCardsRow/TdmCard/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "BLUE vs RED squad combat. Balanced teams, team-aware spawns, and combined team kill scoring."
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="SelectButton" type="Button" parent="RootPanel/VBox/ModeCardsRow/TdmCard/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "SELECTED"
+
+[node name="FfaCard" type="PanelContainer" parent="RootPanel/VBox/ModeCardsRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="VBox" type="VBoxContainer" parent="RootPanel/VBox/ModeCardsRow/FfaCard"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="RootPanel/VBox/ModeCardsRow/FfaCard/VBox"]
+layout_mode = 2
+text = "FREE FOR ALL (FFA)"
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="RootPanel/VBox/ModeCardsRow/FfaCard/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Every operator fights independently. No teams, pure individual elimination scoring."
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="SelectButton" type="Button" parent="RootPanel/VBox/ModeCardsRow/FfaCard/VBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "SELECT FFA"
+
+[node name="SettingsPanel" type="PanelContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+
+[node name="Grid" type="GridContainer" parent="RootPanel/VBox/SettingsPanel"]
+layout_mode = 2
+theme_override_constants/h_separation = 18
+theme_override_constants/v_separation = 8
+columns = 4
+
+[node name="DurationLabel" type="Label" parent="RootPanel/VBox/SettingsPanel/Grid"]
+layout_mode = 2
+text = "MATCH TIME:"
+
+[node name="DurationOption" type="OptionButton" parent="RootPanel/VBox/SettingsPanel/Grid"]
+custom_minimum_size = Vector2(160, 40)
+layout_mode = 2
+
+[node name="KillLimitLabel" type="Label" parent="RootPanel/VBox/SettingsPanel/Grid"]
+layout_mode = 2
+text = "KILL LIMIT:"
+
+[node name="KillLimitOption" type="OptionButton" parent="RootPanel/VBox/SettingsPanel/Grid"]
+custom_minimum_size = Vector2(160, 40)
+layout_mode = 2
+
+[node name="BotCountLabel" type="Label" parent="RootPanel/VBox/SettingsPanel/Grid"]
+layout_mode = 2
+text = "BOT COUNT:"
+
+[node name="BotCountOption" type="OptionButton" parent="RootPanel/VBox/SettingsPanel/Grid"]
+custom_minimum_size = Vector2(160, 40)
+layout_mode = 2
+
+[node name="DifficultyLabel" type="Label" parent="RootPanel/VBox/SettingsPanel/Grid"]
+layout_mode = 2
+text = "BOT DIFFICULTY:"
+
+[node name="DifficultyOption" type="OptionButton" parent="RootPanel/VBox/SettingsPanel/Grid"]
+custom_minimum_size = Vector2(160, 40)
+layout_mode = 2
+
+[node name="FriendlyFireLabel" type="Label" parent="RootPanel/VBox/SettingsPanel/Grid"]
+layout_mode = 2
+text = "FRIENDLY FIRE (TDM):"
+
+[node name="FriendlyFireCheck" type="CheckButton" parent="RootPanel/VBox/SettingsPanel/Grid"]
+layout_mode = 2
+text = "DISABLED"
+
+[node name="FooterRow" type="HBoxContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BackButton" type="Button" parent="RootPanel/VBox/FooterRow"]
+custom_minimum_size = Vector2(180, 52)
+layout_mode = 2
+text = "BACK"
+
+[node name="Spacer" type="Control" parent="RootPanel/VBox/FooterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="StartButton" type="Button" parent="RootPanel/VBox/FooterRow"]
+custom_minimum_size = Vector2(220, 52)
+layout_mode = 2
+text = "START MATCH"

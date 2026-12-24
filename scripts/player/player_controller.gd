@@ -41,6 +41,7 @@ const POSTURE_CAM_HEIGHT := {0: 1.5, 1: 1.0, 2: 0.55}
 @export_group("Multiplayer")
 @export var peer_id: int = 1
 @export var is_bot: bool = false
+@export var team_id: int = 0 # 0 = FFA/None, 1 = BLUE, 2 = RED
 
 @onready var camera_rig: ThirdPersonCamera = get_node_or_null("CameraRig") as ThirdPersonCamera
 @onready var visual_root: CharacterVisual = get_node_or_null("VisualRoot") as CharacterVisual
@@ -75,6 +76,7 @@ var _heal_timer: float = 0.0
 var _heal_duration: float = 3.5
 var _heal_amount: float = 75.0
 var _step_timer: float = 0.0
+var _team_marker: MeshInstance3D = null
 
 
 func _ready() -> void:
@@ -100,6 +102,7 @@ func _ready() -> void:
 		if camera_rig != null:
 			camera_rig.set_camera_active(true)
 
+	set_team(team_id)
 	PlayerManager.register_player(peer_id, self)
 
 
@@ -283,8 +286,39 @@ func get_crosshair_target() -> Node3D:
 	return _crosshair_enemy if is_crosshair_on_enemy() else null
 
 
+func set_team(tid: int) -> void:
+	team_id = tid
+	if GameStateManager.is_dedicated_server or is_local_controlled():
+		if _team_marker != null:
+			_team_marker.visible = false
+		return
+	if tid <= 0:
+		if _team_marker != null:
+			_team_marker.visible = false
+		return
+	if _team_marker == null:
+		_team_marker = MeshInstance3D.new()
+		_team_marker.name = "TeamMarker"
+		var sm := SphereMesh.new()
+		sm.radius = 0.14
+		sm.height = 0.28
+		sm.radial_segments = 8
+		sm.rings = 4
+		_team_marker.mesh = sm
+		_team_marker.position = Vector3(0.0, 2.15, 0.0)
+		_team_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_team_marker)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.22, 0.62, 1.0, 1.0) if tid == 1 else Color(1.0, 0.26, 0.22, 1.0)
+	_team_marker.material_override = mat
+	_team_marker.visible = true
+
+
 func _is_valid_enemy_actor(node: Variant) -> bool:
 	if not (node is Node3D) or node == self:
+		return false
+	if team_id > 0 and (node as Node).get("team_id") != null and int((node as Node).get("team_id")) == team_id:
 		return false
 	var hp := (node as Node).get_node_or_null("HealthComponent") as HealthComponent
 	return hp != null and not hp.is_dead
@@ -715,7 +749,7 @@ func _respawn() -> void:
 		for other in PlayerManager.get_all_players():
 			if other != self and other is Node3D:
 				avoid.append((other as Node3D).global_position)
-		var spawn_xform: Transform3D = arena.call("get_spawn_transform", 0, avoid)
+		var spawn_xform: Transform3D = arena.call("get_spawn_transform", team_id, avoid)
 		pos = spawn_xform.origin
 		yaw = spawn_xform.basis.get_euler().y
 

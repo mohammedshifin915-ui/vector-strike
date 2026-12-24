@@ -25,12 +25,14 @@ func _ready() -> void:
 	InputManager.reset_inputs()
 	_collect_spawn_points()
 	_ensure_match_manager()
+	_apply_match_settings()
 
 	if NetworkManager.is_online_match():
 		_setup_online_match()
 	elif spawn_local_player_on_ready and not GameStateManager.is_dedicated_server:
+		var local_team := 1 if _is_tdm() else 0
 		if PlayerManager.get_local_player() == null and player_scene != null:
-			spawn_player(1, 0)
+			spawn_player(1, local_team)
 		if bot_scene != null and GameStateManager.current_state == GameStateManager.State.PLAYING_OFFLINE:
 			_spawn_offline_bots()
 
@@ -38,6 +40,21 @@ func _ready() -> void:
 		match_manager.start_match()
 
 	map_ready.emit(map_id)
+
+
+func _is_tdm() -> bool:
+	return match_manager != null and match_manager.game_mode == NetworkProtocol.GameMode.TEAM_DEATHMATCH
+
+
+func _apply_match_settings() -> void:
+	if match_manager == null:
+		return
+	var cfg: Dictionary = NetworkManager.room_info if NetworkManager.is_online_match() else GameStateManager.match_settings
+	var mode_val := int(cfg.get("game_mode", NetworkProtocol.GameMode.DEATHMATCH))
+	var dur := float(cfg.get("duration_sec", 180.0))
+	var klimit := int(cfg.get("kill_limit", 25))
+	var ff := bool(cfg.get("friendly_fire", false))
+	match_manager.configure(mode_val, dur, klimit, ff)
 
 
 func _ensure_match_manager() -> void:
@@ -51,7 +68,7 @@ func _ensure_match_manager() -> void:
 func _register_actor_for_match(actor: PlayerController, display_name: String) -> void:
 	if match_manager == null or actor == null:
 		return
-	match_manager.register_participant(actor.peer_id, display_name)
+	match_manager.register_participant(actor.peer_id, display_name, actor.team_id)
 	if (not multiplayer.has_multiplayer_peer() or multiplayer.is_server()) and actor.health_component != null:
 		if not actor.health_component.died.is_connected(_on_actor_died):
 			actor.health_component.died.connect(_on_actor_died)
@@ -112,9 +129,11 @@ func server_request_spawn() -> void:
 		var existing_node := PlayerManager.get_player(existing_id) as PlayerController
 		if existing_node != null:
 			var yaw := existing_node.visual_root.rotation.y if existing_node.visual_root != null else 0.0
-			rpc_spawn_player.rpc_id(sender_id, existing_id, existing_node.global_position, yaw)
+			rpc_spawn_player.rpc_id(sender_id, existing_id, existing_node.global_position, yaw, existing_node.team_id)
 	if PlayerManager.get_player(sender_id) == null:
 		_server_spawn_peer(sender_id)
+	if match_manager != null:
+		match_manager.sync_state_to_peer(sender_id)
 
 
 func _server_spawn_peer(peer_id: int) -> void:
@@ -124,22 +143,24 @@ func _server_spawn_peer(peer_id: int) -> void:
 	for existing in PlayerManager.get_all_players():
 		if existing is Node3D:
 			avoid.append((existing as Node3D).global_position)
-	var team_id := int(NetworkManager.room_players.get(peer_id, {}).get("team_id", 0))
+	var team_id := int(NetworkManager.room_players.get(peer_id, {}).get("team_id", 0)) if _is_tdm() else 0
 	var spawn_xform := get_spawn_transform(team_id, avoid)
-	rpc_spawn_player.rpc(peer_id, spawn_xform.origin, spawn_xform.basis.get_euler().y)
+	rpc_spawn_player.rpc(peer_id, spawn_xform.origin, spawn_xform.basis.get_euler().y, team_id)
 
 
 @rpc("authority", "call_local", "reliable")
-func rpc_spawn_player(peer_id: int, pos: Vector3, yaw: float) -> void:
+func rpc_spawn_player(peer_id: int, pos: Vector3, yaw: float, team_id: int = 0) -> void:
 	if PlayerManager.get_player(peer_id) != null or player_scene == null:
 		return
 	var player := player_scene.instantiate() as PlayerController
 	if player == null:
 		return
 	player.peer_id = peer_id
+	player.team_id = team_id
 	player.name = "Player_%d" % peer_id
 	player.transform = Transform3D(Basis.IDENTITY, pos)
 	add_child(player)
+	player.set_team(team_id)
 	player.apply_spawn_orientation(yaw)
 	var pname := str(NetworkManager.room_players.get(peer_id, {}).get("name", "Pilot %d" % peer_id))
 	_register_actor_for_match(player, pname)
@@ -154,20 +175,33 @@ func rpc_despawn_player(peer_id: int) -> void:
 
 
 func _spawn_offline_bots() -> void:
-	var target_count := clampi(int(ConfigManager.get_value("gameplay", "offline_bot_count", offline_bot_count)), 0, 16)
+	var cfg_count := int(GameStateManager.match_settings.get("bot_count", ConfigManager.get_value("gameplay", "offline_bot_count", offline_bot_count)))
+	var target_count := clampi(cfg_count, 0, 16)
 	var avoid: Array[Vector3] = []
 	for existing in PlayerManager.get_all_players():
 		if existing is Node3D:
 			avoid.append((existing as Node3D).global_position)
 
-	var diff := BotConfig.from_string(str(ConfigManager.get_value("gameplay", "bot_difficulty", "medium")))
+	var diff_str := str(GameStateManager.match_settings.get("bot_difficulty", ConfigManager.get_value("gameplay", "bot_difficulty", "medium")))
+	var diff := BotConfig.from_string(diff_str)
+	var tdm := _is_tdm()
+	var blue_count := 1 if tdm else 0 # Local player is on BLUE (1)
+	var red_count := 0
 	for i in range(target_count):
 		var bot_peer_id := 100 + i
 		var bot := bot_scene.instantiate() as PlayerController
 		if bot == null:
 			continue
+		var bot_team := 0
+		if tdm:
+			if blue_count <= red_count:
+				bot_team = 1
+				blue_count += 1
+			else:
+				bot_team = 2
+				red_count += 1
 		# Distribute bots across all 12 spawn points while avoiding players and other bots.
-		var spawn_xform := get_spawn_transform(0, avoid)
+		var spawn_xform := get_spawn_transform(bot_team, avoid)
 		for existing_pos: Vector3 in avoid:
 			if spawn_xform.origin.distance_to(existing_pos) < 2.2:
 				var angle := float(i) * 1.15
@@ -175,9 +209,11 @@ func _spawn_offline_bots() -> void:
 				break
 		bot.peer_id = bot_peer_id
 		bot.is_bot = true
+		bot.team_id = bot_team
 		bot.name = "Bot_%d" % (i + 1)
 		bot.transform = Transform3D(Basis.IDENTITY, spawn_xform.origin)
 		add_child(bot)
+		bot.set_team(bot_team)
 		var bot_ctrl := bot.get_node_or_null("BotController") as BotController
 		if bot_ctrl != null:
 			if not bot_waypoints.is_empty():
@@ -234,9 +270,11 @@ func spawn_player(peer_id: int, team_id: int = 0) -> PlayerController:
 		return null
 	var spawn_xform := get_spawn_transform(team_id, avoid)
 	player.peer_id = peer_id
+	player.team_id = team_id
 	player.name = "Player_%d" % peer_id
 	player.transform = Transform3D(Basis.IDENTITY, spawn_xform.origin)
 	add_child(player)
+	player.set_team(team_id)
 	player.apply_spawn_orientation(spawn_xform.basis.get_euler().y)
 	_register_actor_for_match(player, "You")
 	return player

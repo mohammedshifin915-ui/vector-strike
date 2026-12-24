@@ -16,6 +16,9 @@ const MapRegistryScript := preload("res://scripts/maps/map_registry.gd")
 @onready var room_code_input: LineEdit = $RootPanel/VBox/JoinRow/RoomCodeInput
 @onready var capacity_option: OptionButton = $RootPanel/VBox/HostRow/CapacityOption
 @onready var map_option: OptionButton = $RootPanel/VBox/HostRow/MapOption
+@onready var mode_option: OptionButton = $RootPanel/VBox/HostRow/ModeOption
+@onready var duration_option: OptionButton = $RootPanel/VBox/HostRow/DurationOption
+@onready var kill_limit_option: OptionButton = $RootPanel/VBox/HostRow/KillLimitOption
 @onready var create_button: Button = $RootPanel/VBox/HostRow/CreateButton
 @onready var join_button: Button = $RootPanel/VBox/JoinRow/JoinButton
 @onready var find_join_button: Button = $RootPanel/VBox/JoinRow/FindJoinButton
@@ -55,6 +58,31 @@ func _ready() -> void:
 			map_option.set_item_metadata(i, str(maps[i]["id"]))
 		map_option.select(0)
 		map_option.item_selected.connect(_on_map_option_selected)
+
+	if mode_option != null:
+		mode_option.clear()
+		mode_option.add_item("TDM", NetworkProtocol.GameMode.TEAM_DEATHMATCH)
+		mode_option.add_item("FFA", NetworkProtocol.GameMode.DEATHMATCH)
+		mode_option.select(0)
+		mode_option.item_selected.connect(_on_mode_option_selected)
+
+	if duration_option != null:
+		duration_option.clear()
+		duration_option.add_item("2m", 120)
+		duration_option.add_item("3m", 180)
+		duration_option.add_item("5m", 300)
+		duration_option.add_item("8m", 480)
+		duration_option.select(1)
+		duration_option.item_selected.connect(_on_mode_option_selected)
+
+	if kill_limit_option != null:
+		kill_limit_option.clear()
+		kill_limit_option.add_item("10K", 10)
+		kill_limit_option.add_item("15K", 15)
+		kill_limit_option.add_item("25K", 25)
+		kill_limit_option.add_item("40K", 40)
+		kill_limit_option.select(2)
+		kill_limit_option.item_selected.connect(_on_mode_option_selected)
 
 	if player_name_input != null:
 		player_name_input.text = str(PlayerManager.local_profile.get("display_name", "Guest Pilot"))
@@ -144,6 +172,29 @@ func _on_map_option_selected(_idx: int) -> void:
 		NetworkManager.set_host_map(_get_selected_map_id())
 
 
+func _get_selected_game_mode() -> int:
+	if mode_option != null and mode_option.selected >= 0:
+		return mode_option.get_item_id(mode_option.selected)
+	return NetworkProtocol.GameMode.TEAM_DEATHMATCH
+
+
+func _get_selected_duration() -> float:
+	if duration_option != null and duration_option.selected >= 0:
+		return float(duration_option.get_item_id(duration_option.selected))
+	return 180.0
+
+
+func _get_selected_kill_limit() -> int:
+	if kill_limit_option != null and kill_limit_option.selected >= 0:
+		return kill_limit_option.get_item_id(kill_limit_option.selected)
+	return 25
+
+
+func _on_mode_option_selected(_idx: int) -> void:
+	if NetworkManager.is_online_match() and multiplayer.is_server():
+		NetworkManager.set_host_match_settings(_get_selected_game_mode(), _get_selected_duration(), _get_selected_kill_limit())
+
+
 func _on_create_pressed() -> void:
 	_sync_local_name_before_connect()
 	var cap := 2
@@ -158,6 +209,11 @@ func _on_create_pressed() -> void:
 		_show_validation_error("Room ID cannot contain spaces.")
 		return
 	_is_ready = true
+	GameStateManager.set_match_settings({
+		"game_mode": _get_selected_game_mode(),
+		"duration_sec": _get_selected_duration(),
+		"kill_limit": _get_selected_kill_limit(),
+	})
 	var err := NetworkManager.host_room(port, cap, code, "VECTOR STRIKE ARENA", "127.0.0.1", _get_selected_map_id())
 	if err == OK and room_code_input != null:
 		room_code_input.text = str(NetworkManager.room_info.get("room_id", ""))
@@ -347,6 +403,10 @@ func _refresh_ui() -> void:
 	var map_id := str(NetworkManager.room_info.get("map_id", "arena_01"))
 	var map_info := MapRegistryScript.get_map_info(map_id)
 	var map_name := str(map_info.get("name", "DUSTYARD"))
+	var gm := int(NetworkManager.room_info.get("game_mode", NetworkProtocol.GameMode.TEAM_DEATHMATCH))
+	var mode_str := "TDM" if gm == NetworkProtocol.GameMode.TEAM_DEATHMATCH else "FFA"
+	var dur_sec := int(NetworkManager.room_info.get("duration_sec", 180.0))
+	var kill_lim := int(NetworkManager.room_info.get("kill_limit", 25))
 
 	if map_option != null:
 		map_option.disabled = in_room and not is_host
@@ -355,15 +415,39 @@ func _refresh_ui() -> void:
 				if str(map_option.get_item_metadata(i)) == map_id:
 					map_option.select(i)
 					break
+	if mode_option != null:
+		mode_option.disabled = in_room and not is_host
+		if in_room:
+			for i in range(mode_option.item_count):
+				if mode_option.get_item_id(i) == gm:
+					mode_option.select(i)
+					break
+	if duration_option != null:
+		duration_option.disabled = in_room and not is_host
+		if in_room:
+			for i in range(duration_option.item_count):
+				if duration_option.get_item_id(i) == dur_sec:
+					duration_option.select(i)
+					break
+	if kill_limit_option != null:
+		kill_limit_option.disabled = in_room and not is_host
+		if in_room:
+			for i in range(kill_limit_option.item_count):
+				if kill_limit_option.get_item_id(i) == kill_lim:
+					kill_limit_option.select(i)
+					break
 
 	if room_id_label != null:
 		if in_room:
 			var rid := str(NetworkManager.room_info.get("room_id", "-"))
 			var lan_ip := str(NetworkManager.room_info.get("lan_ip", NetworkManager.room_info.get("host_ip", "127.0.0.1")))
 			var port := int(NetworkManager.room_info.get("port", NetworkProtocol.DEFAULT_PORT))
-			room_id_label.text = "Room ID: %s  |  Map: %s  |  LAN: %s:%d  |  Players: %d / %d" % [
+			room_id_label.text = "Room ID: %s  |  %s (%s, %ds/%dK)  |  LAN: %s:%d  |  %d/%d" % [
 				rid,
 				map_name,
+				mode_str,
+				dur_sec,
+				kill_lim,
 				lan_ip,
 				port,
 				NetworkManager.room_players.size(),
@@ -380,9 +464,9 @@ func _refresh_ui() -> void:
 			var lan_ip := str(NetworkManager.room_info.get("lan_ip", "127.0.0.1"))
 			var port := int(NetworkManager.room_info.get("port", NetworkProtocol.DEFAULT_PORT))
 			var rid := str(NetworkManager.room_info.get("room_id", ""))
-			guide_label.text = "Map: %s | Share -> IP: %s | Port: %d | Room ID: %s" % [map_name, lan_ip, port, rid]
+			guide_label.text = "Map: %s | Mode: %s | Share -> IP: %s | Port: %d | Room ID: %s" % [map_name, mode_str, lan_ip, port, rid]
 		elif in_room:
-			guide_label.text = "Connected! Map: %s — Tap READY and wait for the host to start." % map_name
+			guide_label.text = "Connected! Map: %s (%s) — Tap READY and wait for the host to start." % [map_name, mode_str]
 		else:
 			guide_label.text = "To join on LAN, enter the Host phone's LAN IP, Port 7777, and Room ID."
 
@@ -392,7 +476,14 @@ func _refresh_ui() -> void:
 			var p: Dictionary = NetworkManager.room_players[pid]
 			var ready_str := "READY" if bool(p.get("ready", false)) else "WAITING"
 			var role_str := " [HOST]" if pid == 1 else ""
-			player_list.add_item("%s%s — %s" % [str(p.get("name", "Pilot")), role_str, ready_str])
+			var team_tag := ""
+			if gm == NetworkProtocol.GameMode.TEAM_DEATHMATCH:
+				var tid := int(p.get("team_id", 0))
+				if tid == 1:
+					team_tag = " [BLUE]"
+				elif tid == 2:
+					team_tag = " [RED]"
+			player_list.add_item("%s%s%s — %s" % [str(p.get("name", "Pilot")), role_str, team_tag, ready_str])
 
 	if ready_button != null:
 		ready_button.disabled = not in_room

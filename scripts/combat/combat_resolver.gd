@@ -14,7 +14,8 @@ static func resolve_shot(
 	max_range: float,
 	damage_per_pellet: float,
 	pellet_count: int,
-	spread_deg: float
+	spread_deg: float,
+	friendly_fire: bool = false
 ) -> Array[Dictionary]:
 	var hits: Array[Dictionary] = []
 	if world == null or shooter == null:
@@ -56,8 +57,15 @@ static func resolve_shot(
 		var killed_actor := false
 
 		if collider is Node:
-			var health := (collider as Node).get_node_or_null("HealthComponent") as HealthComponent
-			if health != null and not health.is_dead:
+			var col_node := collider as Node
+			var is_teammate := false
+			if not friendly_fire and shooter != null:
+				var st := int(shooter.get("team_id")) if shooter.get("team_id") != null else 0
+				var vt := int(col_node.get("team_id")) if col_node.get("team_id") != null else 0
+				if st > 0 and vt > 0 and st == vt:
+					is_teammate = true
+			var health := col_node.get_node_or_null("HealthComponent") as HealthComponent
+			if not is_teammate and health != null and not health.is_dead:
 				# Authoritative damage is always computed here on the host/server, never trusted from client.
 				health.take_damage(damage_per_pellet, shooter_peer_id)
 				hit_actor = true

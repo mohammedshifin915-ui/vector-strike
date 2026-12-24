@@ -6,7 +6,7 @@ extends Node
 @export var los_collision_mask: int = 1
 
 
-func find_nearest_target(origin_node: Node3D, exclude_peer_id: int) -> PlayerController:
+func find_nearest_target(origin_node: Node3D, exclude_peer_id: int, origin_team_id: int = 0) -> PlayerController:
 	var nearest: PlayerController = null
 	var nearest_dist_sq := detection_range * detection_range
 
@@ -14,7 +14,9 @@ func find_nearest_target(origin_node: Node3D, exclude_peer_id: int) -> PlayerCon
 		if not is_instance_valid(candidate) or not (candidate is PlayerController):
 			continue
 		var player := candidate as PlayerController
-		if player.peer_id == exclude_peer_id or player.is_bot:
+		if player.peer_id == exclude_peer_id:
+			continue
+		if origin_team_id > 0 and player.team_id == origin_team_id:
 			continue
 		if player.health_component != null and player.health_component.is_dead:
 			continue

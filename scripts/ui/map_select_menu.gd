@@ -108,6 +108,5 @@ func _on_play_pressed() -> void:
 	var scene_path := MapRegistryScript.get_map_scene(_selected_map_id)
 	if scene_path.is_empty():
 		return
-	InputManager.reset_inputs()
-	GameStateManager.transition_to(GameStateManager.State.PLAYING_OFFLINE)
-	await SceneManager.change_scene(scene_path)
+	GameStateManager.set_selected_map(_selected_map_id)
+	await SceneManager.change_scene("res://scenes/ui/mode_settings_menu.tscn")

@@ -414,9 +414,26 @@ func _bind_match_manager() -> void:
 	_match_manager = mm
 	mm.phase_changed.connect(_on_match_phase_changed)
 	mm.scoreboard_updated.connect(_on_scoreboard_updated)
+	mm.team_scores_updated.connect(_on_team_scores_updated)
 	mm.kill_recorded.connect(_on_match_kill_recorded)
+	_refresh_score_display()
 	if mm.current_phase == NetworkProtocol.MatchPhase.POST_MATCH:
 		_on_match_phase_changed(mm.current_phase)
+
+
+func _on_team_scores_updated(_teams: Dictionary = {}) -> void:
+	_refresh_score_display()
+
+
+func _refresh_score_display() -> void:
+	if score_label == null:
+		return
+	if _match_manager != null and _match_manager.game_mode == NetworkProtocol.GameMode.TEAM_DEATHMATCH:
+		var blue_s := int(_match_manager.team_scores.get(1, 0))
+		var red_s := int(_match_manager.team_scores.get(2, 0))
+		score_label.text = "BLUE %d - %d RED" % [blue_s, red_s]
+	else:
+		score_label.text = "SCORE %d" % _score
 
 
 func _on_match_kill_recorded(killer_id: int, _victim_id: int, killer_name: String, victim_name: String) -> void:
@@ -431,9 +448,8 @@ func _on_scoreboard_updated(entries: Array) -> void:
 		for e: Dictionary in entries:
 			if int(e.get("peer_id", -1)) == _bound_player.peer_id:
 				_score = int(e.get("score", _score))
-				if score_label != null:
-					score_label.text = "SCORE %d" % _score
 				break
+	_refresh_score_display()
 	if scoreboard_overlay != null and scoreboard_overlay.visible:
 		_populate_scoreboard(entries)
 
@@ -443,6 +459,9 @@ func _on_match_phase_changed(new_phase: NetworkProtocol.MatchPhase) -> void:
 		InputManager.reset_inputs()
 		_set_gameplay_controls_visible(false)
 		if _match_manager != null:
+			var title_lbl := get_node_or_null("Root/ScoreboardOverlay/Panel/VBox/TitleLabel") as Label
+			if title_lbl != null and not _match_manager.winner_title.is_empty():
+				title_lbl.text = _match_manager.winner_title
 			_populate_scoreboard(_match_manager.get_sorted_scoreboard())
 		if scoreboard_overlay != null:
 			scoreboard_overlay.visible = true
@@ -455,13 +474,23 @@ func _populate_scoreboard(entries: Array) -> void:
 		return
 	for c in scoreboard_list.get_children():
 		c.queue_free()
+	var is_tdm := _match_manager != null and _match_manager.game_mode == NetworkProtocol.GameMode.TEAM_DEATHMATCH
 	var shown := 0
 	for e: Dictionary in entries:
 		if shown >= 8:
 			break
 		var lbl := Label.new()
-		var pname := str(e.get("name", "Pilot")).substr(0, 18)
-		lbl.text = "%-18s  %2d  %2d   %4d" % [pname, int(e.get("kills", 0)), int(e.get("deaths", 0)), int(e.get("score", 0))]
+		var tid := int(e.get("team_id", 0))
+		var team_prefix := ""
+		if is_tdm:
+			if tid == 1:
+				team_prefix = "[BLUE] "
+				lbl.modulate = Color(0.55, 0.80, 1.0, 1.0)
+			elif tid == 2:
+				team_prefix = "[RED]  "
+				lbl.modulate = Color(1.0, 0.52, 0.48, 1.0)
+		var pname := (team_prefix + str(e.get("name", "Pilot"))).substr(0, 20)
+		lbl.text = "%-20s  %2d  %2d   %4d" % [pname, int(e.get("kills", 0)), int(e.get("deaths", 0)), int(e.get("score", 0))]
 		scoreboard_list.add_child(lbl)
 		shown += 1
 
@@ -476,8 +505,7 @@ func _on_player_damaged(_amount: float, _attacker_id: int) -> void:
 func _on_shot_confirmed(hit_actor: bool, killed_actor: bool) -> void:
 	if hit_actor:
 		_score += 100 if killed_actor else 10
-		if score_label != null:
-			score_label.text = "SCORE %d" % _score
+		_refresh_score_display()
 		if hitmarker != null:
 			hitmarker.modulate = Color(1.0, 0.22, 0.15, 1.0) if killed_actor else Color(1.0, 0.85, 0.35, 1.0)
 			hitmarker.visible = true
