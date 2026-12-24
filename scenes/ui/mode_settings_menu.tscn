@@ -25,16 +25,16 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 36.0
-offset_top = 20.0
-offset_right = -36.0
-offset_bottom = -20.0
+offset_left = 28.0
+offset_top = 16.0
+offset_right = -28.0
+offset_bottom = -16.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="VBox" type="VBoxContainer" parent="RootPanel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="HeaderLabel" type="Label" parent="RootPanel/VBox"]
 layout_mode = 2
@@ -42,6 +42,7 @@ text = "SELECT GAME MODE & MATCH SETTINGS"
 horizontal_alignment = 1
 
 [node name="MapLabel" type="Label" parent="RootPanel/VBox"]
+modulate = Color(0.78, 0.85, 0.94, 1)
 layout_mode = 2
 text = "SELECTED MAP: DUSTYARD (arena_01)"
 horizontal_alignment = 1
@@ -49,7 +50,7 @@ horizontal_alignment = 1
 [node name="ModeCardsRow" type="HBoxContainer" parent="RootPanel/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 18
+theme_override_constants/separation = 16
 
 [node name="TdmCard" type="PanelContainer" parent="RootPanel/VBox/ModeCardsRow"]
 layout_mode = 2
@@ -57,23 +58,39 @@ size_flags_horizontal = 3
 
 [node name="VBox" type="VBoxContainer" parent="RootPanel/VBox/ModeCardsRow/TdmCard"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="TitleLabel" type="Label" parent="RootPanel/VBox/ModeCardsRow/TdmCard/VBox"]
 layout_mode = 2
-text = "TEAM DEATHMATCH (TDM)"
+mouse_filter = 2
+text = "TEAM DEATHMATCH"
 horizontal_alignment = 1
+
+[node name="Preview" type="TextureRect" parent="RootPanel/VBox/ModeCardsRow/TdmCard/VBox"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
 
 [node name="DescLabel" type="Label" parent="RootPanel/VBox/ModeCardsRow/TdmCard/VBox"]
 layout_mode = 2
-size_flags_vertical = 3
-text = "BLUE vs RED squad combat. Balanced teams, team-aware spawns, and combined team kill scoring."
+mouse_filter = 2
+text = "Two teams. Work together. Eliminate the opposing team."
 horizontal_alignment = 1
-vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="BulletsLabel" type="Label" parent="RootPanel/VBox/ModeCardsRow/TdmCard/VBox"]
+modulate = Color(0.8, 0.9, 1, 1)
+layout_mode = 2
+mouse_filter = 2
+text = "• 2 Teams (BLUE vs RED)  • Team Score  • Team Victory"
+horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="SelectButton" type="Button" parent="RootPanel/VBox/ModeCardsRow/TdmCard/VBox"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 text = "SELECTED"
 
@@ -83,23 +100,39 @@ size_flags_horizontal = 3
 
 [node name="VBox" type="VBoxContainer" parent="RootPanel/VBox/ModeCardsRow/FfaCard"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="TitleLabel" type="Label" parent="RootPanel/VBox/ModeCardsRow/FfaCard/VBox"]
 layout_mode = 2
-text = "FREE FOR ALL (FFA)"
+mouse_filter = 2
+text = "FREE FOR ALL"
 horizontal_alignment = 1
+
+[node name="Preview" type="TextureRect" parent="RootPanel/VBox/ModeCardsRow/FfaCard/VBox"]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
 
 [node name="DescLabel" type="Label" parent="RootPanel/VBox/ModeCardsRow/FfaCard/VBox"]
 layout_mode = 2
-size_flags_vertical = 3
-text = "Every operator fights independently. No teams, pure individual elimination scoring."
+mouse_filter = 2
+text = "Every player is your opponent. Get the highest score to win."
 horizontal_alignment = 1
-vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="BulletsLabel" type="Label" parent="RootPanel/VBox/ModeCardsRow/FfaCard/VBox"]
+modulate = Color(1, 0.88, 0.65, 1)
+layout_mode = 2
+mouse_filter = 2
+text = "• No Teams  • Individual Score  • Individual Victory"
+horizontal_alignment = 1
 autowrap_mode = 2
 
 [node name="SelectButton" type="Button" parent="RootPanel/VBox/ModeCardsRow/FfaCard/VBox"]
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 text = "SELECT FFA"
 
@@ -108,8 +141,8 @@ layout_mode = 2
 
 [node name="Grid" type="GridContainer" parent="RootPanel/VBox/SettingsPanel"]
 layout_mode = 2
-theme_override_constants/h_separation = 18
-theme_override_constants/v_separation = 8
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 6
 columns = 4
 
 [node name="DurationLabel" type="Label" parent="RootPanel/VBox/SettingsPanel/Grid"]
@@ -117,7 +150,7 @@ layout_mode = 2
 text = "MATCH TIME:"
 
 [node name="DurationOption" type="OptionButton" parent="RootPanel/VBox/SettingsPanel/Grid"]
-custom_minimum_size = Vector2(160, 40)
+custom_minimum_size = Vector2(150, 36)
 layout_mode = 2
 
 [node name="KillLimitLabel" type="Label" parent="RootPanel/VBox/SettingsPanel/Grid"]
@@ -125,7 +158,7 @@ layout_mode = 2
 text = "KILL LIMIT:"
 
 [node name="KillLimitOption" type="OptionButton" parent="RootPanel/VBox/SettingsPanel/Grid"]
-custom_minimum_size = Vector2(160, 40)
+custom_minimum_size = Vector2(150, 36)
 layout_mode = 2
 
 [node name="BotCountLabel" type="Label" parent="RootPanel/VBox/SettingsPanel/Grid"]
@@ -133,7 +166,7 @@ layout_mode = 2
 text = "BOT COUNT:"
 
 [node name="BotCountOption" type="OptionButton" parent="RootPanel/VBox/SettingsPanel/Grid"]
-custom_minimum_size = Vector2(160, 40)
+custom_minimum_size = Vector2(150, 36)
 layout_mode = 2
 
 [node name="DifficultyLabel" type="Label" parent="RootPanel/VBox/SettingsPanel/Grid"]
@@ -141,7 +174,7 @@ layout_mode = 2
 text = "BOT DIFFICULTY:"
 
 [node name="DifficultyOption" type="OptionButton" parent="RootPanel/VBox/SettingsPanel/Grid"]
-custom_minimum_size = Vector2(160, 40)
+custom_minimum_size = Vector2(150, 36)
 layout_mode = 2
 
 [node name="FriendlyFireLabel" type="Label" parent="RootPanel/VBox/SettingsPanel/Grid"]
@@ -157,7 +190,7 @@ layout_mode = 2
 theme_override_constants/separation = 16
 
 [node name="BackButton" type="Button" parent="RootPanel/VBox/FooterRow"]
-custom_minimum_size = Vector2(180, 52)
+custom_minimum_size = Vector2(180, 48)
 layout_mode = 2
 text = "BACK"
 
@@ -166,6 +199,6 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="StartButton" type="Button" parent="RootPanel/VBox/FooterRow"]
-custom_minimum_size = Vector2(220, 52)
+custom_minimum_size = Vector2(220, 48)
 layout_mode = 2
 text = "START MATCH"

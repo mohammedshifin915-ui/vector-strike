@@ -1,10 +1,14 @@
 extends Control
 
 const MapRegistryScript = preload("res://scripts/maps/map_registry.gd")
+const TDM_PREVIEW_PATH := "res://assets/textures/ui/mode_previews/preview_tdm.png"
+const FFA_PREVIEW_PATH := "res://assets/textures/ui/mode_previews/preview_ffa.png"
 
 @onready var _map_label: Label = $RootPanel/VBox/MapLabel
 @onready var _tdm_card: PanelContainer = $RootPanel/VBox/ModeCardsRow/TdmCard
 @onready var _ffa_card: PanelContainer = $RootPanel/VBox/ModeCardsRow/FfaCard
+@onready var _tdm_preview: TextureRect = $RootPanel/VBox/ModeCardsRow/TdmCard/VBox/Preview
+@onready var _ffa_preview: TextureRect = $RootPanel/VBox/ModeCardsRow/FfaCard/VBox/Preview
 @onready var _tdm_select_btn: Button = $RootPanel/VBox/ModeCardsRow/TdmCard/VBox/SelectButton
 @onready var _ffa_select_btn: Button = $RootPanel/VBox/ModeCardsRow/FfaCard/VBox/SelectButton
 @onready var _duration_option: OptionButton = $RootPanel/VBox/SettingsPanel/Grid/DurationOption
@@ -21,16 +25,53 @@ const BOT_COUNT_CHOICES := [2, 3, 5, 6, 8, 10]
 const DIFFICULTY_CHOICES := ["EASY", "MEDIUM", "HARD"]
 
 var _selected_mode: int = NetworkProtocol.GameMode.TEAM_DEATHMATCH
+var _style_normal: StyleBoxFlat
+var _style_selected: StyleBoxFlat
 
 
 func _ready() -> void:
+	_init_card_styles()
+	_load_preview_images()
 	_populate_options()
 	_load_from_state()
 	_tdm_select_btn.pressed.connect(_on_select_tdm)
 	_ffa_select_btn.pressed.connect(_on_select_ffa)
+	_tdm_card.gui_input.connect(_on_card_gui_input.bind(true))
+	_ffa_card.gui_input.connect(_on_card_gui_input.bind(false))
 	_back_button.pressed.connect(_on_back_pressed)
 	_start_button.pressed.connect(_on_start_pressed)
 	_refresh_mode_cards()
+
+
+func _init_card_styles() -> void:
+	_style_normal = StyleBoxFlat.new()
+	_style_normal.bg_color = Color(0.09, 0.12, 0.17, 0.92)
+	_style_normal.border_color = Color(0.32, 0.40, 0.50, 0.85)
+	_style_normal.set_border_width_all(2)
+	_style_normal.set_corner_radius_all(10)
+	_style_normal.set_content_margin_all(10)
+
+	_style_selected = StyleBoxFlat.new()
+	_style_selected.bg_color = Color(0.11, 0.17, 0.24, 0.96)
+	_style_selected.border_color = Color(0.95, 0.65, 0.18, 1.0)
+	_style_selected.set_border_width_all(4)
+	_style_selected.set_corner_radius_all(10)
+	_style_selected.set_content_margin_all(10)
+
+
+func _load_preview_images() -> void:
+	if _tdm_preview != null and ResourceLoader.exists(TDM_PREVIEW_PATH):
+		_tdm_preview.texture = ResourceLoader.load(TDM_PREVIEW_PATH) as Texture2D
+	if _ffa_preview != null and ResourceLoader.exists(FFA_PREVIEW_PATH):
+		_ffa_preview.texture = ResourceLoader.load(FFA_PREVIEW_PATH) as Texture2D
+
+
+func _on_card_gui_input(event: InputEvent, is_tdm: bool) -> void:
+	if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
+		if is_tdm:
+			_on_select_tdm()
+		else:
+			_on_select_ffa()
 
 
 func _populate_options() -> void:
@@ -98,8 +139,11 @@ func _refresh_mode_cards() -> void:
 	var is_tdm := _selected_mode == NetworkProtocol.GameMode.TEAM_DEATHMATCH
 	_tdm_select_btn.text = "SELECTED" if is_tdm else "SELECT TDM"
 	_ffa_select_btn.text = "SELECTED" if not is_tdm else "SELECT FFA"
-	_tdm_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_tdm else Color(0.75, 0.78, 0.85, 0.9)
-	_ffa_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if not is_tdm else Color(0.75, 0.78, 0.85, 0.9)
+	if _style_selected != null and _style_normal != null:
+		_tdm_card.add_theme_stylebox_override("panel", _style_selected if is_tdm else _style_normal)
+		_ffa_card.add_theme_stylebox_override("panel", _style_selected if not is_tdm else _style_normal)
+	_tdm_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if is_tdm else Color(0.84, 0.86, 0.90, 0.94)
+	_ffa_card.modulate = Color(1.0, 1.0, 1.0, 1.0) if not is_tdm else Color(0.84, 0.86, 0.90, 0.94)
 	_friendly_fire_check.disabled = not is_tdm
 
 

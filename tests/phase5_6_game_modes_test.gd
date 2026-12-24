@@ -201,12 +201,21 @@ func _test_mode_settings_menu_and_lobby() -> void:
 		var menu := menu_scene.instantiate()
 		add_child(menu)
 		await get_tree().process_frame
+		var tdm_tex := menu._tdm_preview.texture as Texture2D
+		var ffa_tex := menu._ffa_preview.texture as Texture2D
+		_assert(tdm_tex != null, "TDM preview image must load")
+		_assert(ffa_tex != null, "FFA preview image must load")
+		_assert(tdm_tex != ffa_tex, "TDM and FFA must use distinct preview images")
+		_assert(menu._tdm_preview.mouse_filter == Control.MOUSE_FILTER_IGNORE, "TDM preview must not block clicks")
+		_assert(menu._ffa_preview.mouse_filter == Control.MOUSE_FILTER_IGNORE, "FFA preview must not block clicks")
 		menu._on_select_ffa()
 		var cfg: Dictionary = menu.build_selected_settings()
 		_assert(int(cfg["game_mode"]) == NetworkProtocol.GameMode.DEATHMATCH, "ModeSettingsMenu FFA selection works")
+		_assert(menu._ffa_select_btn.text == "SELECTED", "FFA select button should show SELECTED")
 		menu._on_select_tdm()
 		cfg = menu.build_selected_settings()
 		_assert(int(cfg["game_mode"]) == NetworkProtocol.GameMode.TEAM_DEATHMATCH, "ModeSettingsMenu TDM selection works")
+		_assert(menu._tdm_select_btn.text == "SELECTED", "TDM select button should show SELECTED")
 		menu.queue_free()
 
 	var err := NetworkManager.host_room(17786, 4, "P56TEST", "P56 SERVER", "127.0.0.1", "arena_02")
