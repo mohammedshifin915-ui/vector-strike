@@ -27,6 +27,7 @@ var snowbase_select_btn: Button
 
 
 func _ready() -> void:
+	TacticalCommandBackdrop.apply_menu_theme(self)
 	_init_card_styles()
 	for map_id: String in CARD_MAP.keys():
 		var card_name: String = CARD_MAP[map_id]

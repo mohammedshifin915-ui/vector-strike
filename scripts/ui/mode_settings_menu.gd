@@ -30,6 +30,7 @@ var _style_selected: StyleBoxFlat
 
 
 func _ready() -> void:
+	TacticalCommandBackdrop.apply_menu_theme(self)
 	_init_card_styles()
 	_load_preview_images()
 	_populate_options()

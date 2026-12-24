@@ -14,6 +14,7 @@ const SETTINGS_SCENE := "res://scenes/ui/settings_menu.tscn"
 
 
 func _ready() -> void:
+	TacticalCommandBackdrop.apply_menu_theme(self)
 	AudioManager.ensure_menu_music(true)
 	if play_button != null:
 		play_button.pressed.connect(_on_play_pressed)

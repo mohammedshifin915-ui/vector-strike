@@ -23,9 +23,11 @@ var _draft_loadout: Dictionary = {}
 var _char_buttons: Dictionary = {}
 var _preview_visual: CharacterVisual
 var _dragging: bool = false
+var _target_preview_yaw: float = PI * 0.85
 
 
 func _ready() -> void:
+	TacticalCommandBackdrop.apply_menu_theme(self)
 	_draft_loadout = PlayerManager.get_character_loadout()
 	_setup_preview_stage()
 	_populate_character_buttons()
@@ -48,31 +50,96 @@ func _setup_preview_stage() -> void:
 	var env_node := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.08, 0.11, 0.16)
+	env.background_color = Color(0.045, 0.058, 0.078)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.80, 0.88)
-	env.ambient_light_energy = 0.85
+	env.ambient_light_color = Color(0.55, 0.62, 0.72)
+	env.ambient_light_energy = 0.72
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.14, 0.07, 0.09)
+	env.fog_density = 0.035
 	env_node.environment = env
 	_subviewport.add_child(env_node)
 
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-35, 35, 0)
-	light.light_energy = 1.25
-	_subviewport.add_child(light)
+	# 3-point armory showcase lighting (key, cool steel fill, crimson rim)
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-38, 32, 0)
+	key_light.light_energy = 1.35
+	key_light.light_color = Color(0.98, 0.96, 0.94)
+	_subviewport.add_child(key_light)
 
+	var fill_light := OmniLight3D.new()
+	fill_light.position = Vector3(-2.2, 1.8, 1.8)
+	fill_light.light_color = Color(0.45, 0.68, 0.92)
+	fill_light.light_energy = 0.95
+	fill_light.omni_range = 7.0
+	_subviewport.add_child(fill_light)
+
+	var rim_light := OmniLight3D.new()
+	rim_light.position = Vector3(1.6, 1.9, -1.6)
+	rim_light.light_color = Color(0.92, 0.22, 0.24)
+	rim_light.light_energy = 1.4
+	rim_light.omni_range = 6.5
+	_subviewport.add_child(rim_light)
+
+	# Industrial armory background wall, pillars & crimson accent strip
+	var armory_mat := StandardMaterial3D.new()
+	armory_mat.albedo_color = Color(0.08, 0.10, 0.13)
+	armory_mat.metallic = 0.55
+	armory_mat.roughness = 0.48
+
+	var back_wall := MeshInstance3D.new()
+	var wall_box := BoxMesh.new()
+	wall_box.size = Vector3(6.5, 4.0, 0.2)
+	back_wall.mesh = wall_box
+	back_wall.position = Vector3(0.0, 1.6, -2.1)
+	back_wall.material_override = armory_mat
+	_subviewport.add_child(back_wall)
+
+	for px_pos: float in [-1.75, 1.75]:
+		var pillar := MeshInstance3D.new()
+		var pbox := BoxMesh.new()
+		pbox.size = Vector3(0.32, 4.0, 0.42)
+		pillar.mesh = pbox
+		pillar.position = Vector3(px_pos, 1.6, -1.85)
+		pillar.material_override = armory_mat
+		_subviewport.add_child(pillar)
+
+	var strip := MeshInstance3D.new()
+	var sbox := BoxMesh.new()
+	sbox.size = Vector3(2.8, 0.045, 0.05)
+	strip.mesh = sbox
+	strip.position = Vector3(0.0, 2.25, -1.96)
+	var strip_mat := StandardMaterial3D.new()
+	strip_mat.albedo_color = Color(0.9, 0.18, 0.20)
+	strip_mat.emission_enabled = true
+	strip_mat.emission = Color(0.92, 0.16, 0.20)
+	strip_mat.emission_energy_multiplier = 1.6
+	strip.material_override = strip_mat
+	_subviewport.add_child(strip)
+
+	# Multi-tier presentation pedestal + glowing crimson ring
 	var ped := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.9
-	cyl.bottom_radius = 1.0
-	cyl.height = 0.12
+	cyl.top_radius = 0.92
+	cyl.bottom_radius = 1.06
+	cyl.height = 0.14
 	ped.mesh = cyl
-	ped.position = Vector3(0, -0.06, 0)
+	ped.position = Vector3(0, -0.07, 0)
 	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.16, 0.20, 0.26)
-	pmat.metallic = 0.35
-	pmat.roughness = 0.55
+	pmat.albedo_color = Color(0.14, 0.17, 0.22)
+	pmat.metallic = 0.52
+	pmat.roughness = 0.42
 	ped.material_override = pmat
 	_subviewport.add_child(ped)
+
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.88
+	torus.outer_radius = 0.94
+	ring.mesh = torus
+	ring.position = Vector3(0, 0.005, 0)
+	ring.material_override = strip_mat
+	_subviewport.add_child(ring)
 
 	var cam := Camera3D.new()
 	cam.fov = 42.0
@@ -85,8 +152,14 @@ func _setup_preview_stage() -> void:
 	var mpath := str(default_char.get("model_path", "res://assets/characters/swat_operator.glb"))
 	if ResourceLoader.exists(mpath):
 		_preview_visual.model_scene = ResourceLoader.load(mpath) as PackedScene
-	_preview_visual.rotation.y = PI * 0.85
+	_target_preview_yaw = PI * 0.85
+	_preview_visual.rotation.y = _target_preview_yaw
 	_subviewport.add_child(_preview_visual)
+
+
+func _process(delta: float) -> void:
+	if _preview_visual != null and not _dragging and not GameStateManager.is_dedicated_server:
+		_preview_visual.rotation.y = lerp_angle(_preview_visual.rotation.y, _target_preview_yaw, clampf(8.0 * delta, 0.0, 1.0))
 
 
 func _populate_character_buttons() -> void:
@@ -131,6 +204,7 @@ func select_character(char_id: String) -> void:
 	_draft_loadout["character_id"] = char_id
 	var meta := CharacterRegistryScript.get_character(char_id)
 	_draft_loadout["outfit_id"] = str(meta.get("default_outfit", "outfit_default"))
+	_target_preview_yaw = PI * 0.85 + 0.18
 	_sync_ui_from_draft()
 
 
@@ -183,6 +257,7 @@ func _on_cosmetic_changed(_idx: int) -> void:
 func rotate_preview(delta_rad: float) -> void:
 	if _preview_visual != null:
 		_preview_visual.rotation.y += delta_rad
+		_target_preview_yaw = _preview_visual.rotation.y
 
 
 func _on_preview_gui_input(event: InputEvent) -> void:

@@ -28,6 +28,7 @@ var _syncing_ui: bool = false
 
 
 func _ready() -> void:
+	TacticalCommandBackdrop.apply_menu_theme(self)
 	_populate_options()
 	_load_from_config()
 

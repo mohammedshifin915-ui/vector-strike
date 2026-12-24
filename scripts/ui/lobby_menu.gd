@@ -36,6 +36,7 @@ var _discovered_rooms: Array = []
 
 
 func _ready() -> void:
+	TacticalCommandBackdrop.apply_menu_theme(self)
 	_matchmaking = MatchmakingServiceScript.new()
 	_matchmaking.name = "MatchmakingService"
 	add_child(_matchmaking)
