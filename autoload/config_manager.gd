@@ -20,7 +20,7 @@ const DEFAULTS := {
 	},
 	"graphics": {
 		"preset": "medium",
-		"target_fps": 60,
+		"target_fps": 45,
 		"render_scale": 0.85,
 		"shadow_quality": "low",
 		"shadows_enabled": true,

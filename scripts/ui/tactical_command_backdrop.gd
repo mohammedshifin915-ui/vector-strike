@@ -29,7 +29,7 @@ func _exit_tree() -> void:
 
 
 func _on_config_changed(section: String, key: String, _val: Variant) -> void:
-	if section == "graphics" and key == "quality":
+	if section == "graphics" and (key == "preset" or key == "quality"):
 		_refresh_quality()
 		queue_redraw()
 
@@ -37,7 +37,7 @@ func _on_config_changed(section: String, key: String, _val: Variant) -> void:
 func _refresh_quality() -> void:
 	var q := "medium"
 	if ConfigManager != null:
-		q = str(ConfigManager.get_value("graphics", "quality", "medium")).to_lower()
+		q = str(ConfigManager.get_value("graphics", "preset", ConfigManager.get_value("graphics", "quality", "medium"))).to_lower()
 	_is_low_quality = (q == "low")
 
 

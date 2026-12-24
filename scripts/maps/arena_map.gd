@@ -45,6 +45,9 @@ func _ready() -> void:
 	if match_manager != null and (not multiplayer.has_multiplayer_peer() or multiplayer.is_server()):
 		match_manager.start_match()
 
+	if not GameStateManager.is_dedicated_server:
+		GraphicsSettings.apply_map_graphics(self)
+
 	map_ready.emit(map_id)
 
 

@@ -12,7 +12,7 @@ func _assert(cond: bool, msg: String) -> void:
 
 func _ready() -> void:
 	var prev_ds := GameStateManager.is_dedicated_server
-	var prev_q := str(ConfigManager.get_value("graphics", "quality", "medium"))
+	var prev_q := str(ConfigManager.get_value("graphics", "preset", "medium"))
 	GameStateManager.is_dedicated_server = false
 
 	var expected := [
@@ -55,9 +55,9 @@ func _ready() -> void:
 	add_child(mm)
 	await get_tree().process_frame
 	var mm_bg := mm.get_node("Background") as TacticalCommandBackdrop
-	ConfigManager.set_value("graphics", "quality", "low", false)
-	_assert(mm_bg._is_low_quality, "TacticalCommandBackdrop should switch to low-quality mode when graphics/quality=low")
-	ConfigManager.set_value("graphics", "quality", prev_q, false)
+	ConfigManager.set_value("graphics", "preset", "low", false)
+	_assert(mm_bg._is_low_quality, "TacticalCommandBackdrop should switch to low-quality mode when graphics/preset=low")
+	ConfigManager.set_value("graphics", "preset", prev_q, false)
 	mm.queue_free()
 	await get_tree().process_frame
 

@@ -79,6 +79,7 @@ func _load_from_config() -> void:
 	_shadow_quality_option.selected = maxi(0, SHADOW_IDS.find(sq))
 	_shadows_toggle.button_pressed = sh_on
 	_minimap_toggle.button_pressed = bool(ConfigManager.get_value("gameplay", "minimap_enabled", true))
+	_status_label.text = "PRESET: %s" % q.to_upper()
 	_syncing_ui = false
 
 
@@ -146,7 +147,7 @@ func _on_apply_graphics_pressed() -> void:
 	ConfigManager.set_value("graphics", "render_scale", float(preset_cfg["render_scale"]), false)
 	ConfigManager.set_value("graphics", "shadow_quality", shadow_id, false)
 	ConfigManager.set_value("graphics", "shadows_enabled", shadows_on, true)
-	_status_label.text = "GRAPHICS APPLIED"
+	_status_label.text = "PRESET: %s (APPLIED)" % preset_id.to_upper()
 
 
 func _on_reset_pressed() -> void:
