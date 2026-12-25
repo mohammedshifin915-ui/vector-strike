@@ -71,15 +71,21 @@ func _run_cycles() -> void:
 		if player.camera_rig != null and not is_equal_approx(player.camera_rig.get_yaw(), player.visual_root.rotation.y):
 			errors.append("Cycle %d: Camera yaw (%.2f) != VisualRoot yaw (%.2f)." % [cycle, player.camera_rig.get_yaw(), player.visual_root.rotation.y])
 
-		# Verify all 3 weapons align straight forward relative to VisualRoot
+		# Verify all 3 weapons align straight forward relative to WeaponSocket
 		if cycle == 1:
 			for slot in range(player.weapon_controller.weapon_loadout.size()):
 				player.weapon_controller.switch_weapon(slot)
 				var active := player.weapon_controller.get("_active_model") as Node3D
-				var mesh := active.get_child(0).get_child(0) as MeshInstance3D
-				var local_basis := player.visual_root.global_transform.basis.inverse() * mesh.global_transform.basis.orthonormalized()
-				if local_basis.x.distance_to(Vector3(0, 0, -1)) > 0.05 or local_basis.z.distance_to(Vector3(0, 1, 0)) > 0.05:
-					errors.append("Cycle %d: Weapon slot %d misaligned: barrel=%s up=%s" % [cycle, slot, local_basis.x, local_basis.z])
+				var mesh := _find_first_mesh(active)
+				var socket := active.get_parent() as Node3D if active != null else null
+				if mesh == null or socket == null:
+					errors.append("Cycle %d: Weapon slot %d missing mesh or socket" % [cycle, slot])
+				else:
+					var local_basis := socket.global_transform.basis.inverse() * mesh.global_transform.basis.orthonormalized()
+					var barrel_fwd := -local_basis.z
+					var weapon_up := local_basis.y
+					if barrel_fwd.distance_to(Vector3(0, 0, -1)) > 0.05 or weapon_up.distance_to(Vector3(0, 1, 0)) > 0.05:
+						errors.append("Cycle %d: Weapon slot %d misaligned: barrel=%s up=%s" % [cycle, slot, barrel_fwd, weapon_up])
 			player.weapon_controller.switch_weapon(0)
 
 		# 4-direction joystick check
@@ -203,3 +209,15 @@ func _find_all_bots() -> Array:
 		if p is PlayerController and (p as PlayerController).is_bot:
 			out.append(p)
 	return out
+
+
+func _find_first_mesh(root: Node) -> MeshInstance3D:
+	if root == null:
+		return null
+	if root is MeshInstance3D and (root as MeshInstance3D).mesh != null:
+		return root as MeshInstance3D
+	for c in root.get_children():
+		var found := _find_first_mesh(c)
+		if found != null:
+			return found
+	return null

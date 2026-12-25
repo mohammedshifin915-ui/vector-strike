@@ -47,7 +47,15 @@ func _ready() -> void:
 		await get_tree().process_frame
 
 		_assert(cv._skeleton != null and cv._skeleton.get_bone_count() == 53, "%s: expected 53 bones" % cid)
-		_assert(cv._bone_indices.size() == 13, "%s: expected 13 cached humanoid bones" % cid)
+		var expected_bones := [
+			"Hips", "Spine", "Chest", "UpperChest", "Head",
+			"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm",
+			"LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+			"RightUpperLeg", "RightLowerLeg", "RightFoot",
+		]
+		_assert(cv._bone_indices.size() == expected_bones.size(), "%s: expected %d cached humanoid bones, got %d" % [cid, expected_bones.size(), cv._bone_indices.size()])
+		for bname: String in expected_bones:
+			_assert(cv._bone_indices.has(bname), "%s: missing cached bone %s" % [cid, bname])
 		_assert(cv.weapon_socket != null and cv._hand_anchor != null, "%s: weapon_socket missing" % cid)
 
 		# Test all 8 animations
