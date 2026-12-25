@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/phase5_21_1_jungle_rendering_fix_test.gd" id="1_t5211"]
+
+[node name="Phase5_21_1JungleRenderingFixTest" type="Node"]
+script = ExtResource("1_t5211")
