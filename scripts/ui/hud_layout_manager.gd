@@ -13,6 +13,7 @@ const CONTROL_IDS := [
 	"stand",
 	"switch",
 	"medkit",
+	"sprint",
 ]
 
 const DEFAULT_LAYOUT := {
@@ -26,6 +27,7 @@ const DEFAULT_LAYOUT := {
 	"stand": {"nx": 0.66, "ny": 0.66, "scale": 1.0, "opacity": 0.88},
 	"switch": {"nx": 0.76, "ny": 0.48, "scale": 1.0, "opacity": 0.82},
 	"medkit": {"nx": 0.56, "ny": 0.66, "scale": 1.0, "opacity": 0.85},
+	"sprint": {"nx": 0.66, "ny": 0.48, "scale": 1.0, "opacity": 0.82},
 }
 
 

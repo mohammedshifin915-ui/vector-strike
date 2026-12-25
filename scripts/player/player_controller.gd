@@ -27,6 +27,7 @@ const POSTURE_HEIGHT := {0: 1.8, 1: 1.15, 2: 0.78}
 const POSTURE_RADIUS := {0: 0.4, 1: 0.4, 2: 0.36}
 const POSTURE_SPEED_SCALE := {0: 1.0, 1: 0.58, 2: 0.32}
 const POSTURE_CAM_HEIGHT := {0: 1.5, 1: 1.0, 2: 0.55}
+const SPRINT_SPEED_MULTIPLIER := 1.32
 
 @export_group("Movement")
 @export var move_speed: float = 7.5
@@ -63,8 +64,10 @@ var _net_target_vel: Vector3 = Vector3.ZERO
 var _net_target_yaw: float = 0.0
 var _net_on_floor: bool = true
 var _net_is_aiming: bool = false
+var _net_is_sprinting: bool = false
 var _net_posture: int = Posture.STANDING
 var current_posture: int = Posture.STANDING
+var is_sprinting: bool = false
 var _client_fire_cooldown: float = 0.0
 var _server_next_fire_msec: int = 0
 var _crosshair_enemy: Node3D = null
@@ -171,7 +174,11 @@ func _physics_process(delta: float) -> void:
 		jump_pressed = false
 		request_posture(Posture.STANDING)
 
-	_process_movement(delta, move_input, jump_pressed, yaw, is_aiming or is_firing)
+	var sprint_requested := InputManager.is_sprint_held()
+	var can_sprint_now := current_posture == Posture.STANDING and not is_aiming and not is_firing and not is_healing and move_input.length() > 0.15
+	is_sprinting = sprint_requested and can_sprint_now
+
+	_process_movement(delta, move_input, jump_pressed, yaw, is_aiming or is_firing, is_sprinting)
 
 	if visual_root != null:
 		if (is_aiming or is_firing) and camera_rig != null:
@@ -206,7 +213,7 @@ func _physics_process(delta: float) -> void:
 		if _net_sync_timer >= (1.0 / float(NetworkProtocol.SNAPSHOT_RATE_HZ)):
 			_net_sync_timer = 0.0
 			var vis_yaw := visual_root.rotation.y if visual_root != null else 0.0
-			rpc_sync_state.rpc(global_position, velocity, vis_yaw, is_on_floor(), is_aiming, current_posture)
+			rpc_sync_state.rpc(global_position, velocity, vis_yaw, is_on_floor(), is_aiming, current_posture, is_sprinting)
 
 
 func can_fit_posture(target: int) -> bool:
@@ -493,7 +500,7 @@ func fire_at_target(target_pos: Vector3) -> bool:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func rpc_sync_state(pos: Vector3, vel: Vector3, vis_yaw: float, on_floor: bool, is_aiming: bool, posture: int = 0) -> void:
+func rpc_sync_state(pos: Vector3, vel: Vector3, vis_yaw: float, on_floor: bool, is_aiming: bool, posture: int = 0, sprinting: bool = false) -> void:
 	if not NetworkProtocol.is_valid_position(pos, 140.0) or not vel.is_finite() or not is_finite(vis_yaw):
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
@@ -505,12 +512,13 @@ func rpc_sync_state(pos: Vector3, vel: Vector3, vis_yaw: float, on_floor: bool, 
 	_net_target_yaw = vis_yaw
 	_net_on_floor = on_floor
 	_net_is_aiming = is_aiming
+	_net_is_sprinting = sprinting
 	_net_posture = valid_posture
 	if multiplayer.is_server():
 		# Relay authoritative state to other peers.
 		for other_id: int in multiplayer.get_peers():
 			if other_id != sender_id:
-				rpc_sync_state.rpc_id(other_id, pos, vel, vis_yaw, on_floor, is_aiming, valid_posture)
+				rpc_sync_state.rpc_id(other_id, pos, vel, vis_yaw, on_floor, is_aiming, valid_posture, sprinting)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -658,7 +666,7 @@ func _process_remote_interpolation(delta: float) -> void:
 		visual_root.update_locomotion(delta, horiz_speed, move_speed, _net_on_floor, _net_target_vel.y, _net_is_aiming)
 
 
-func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, reference_yaw: float, is_aiming: bool) -> void:
+func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, reference_yaw: float, is_aiming: bool, sprinting: bool = false) -> void:
 	var grounded := is_on_floor()
 	if grounded and not _was_on_floor:
 		landed.emit()
@@ -687,7 +695,8 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 		wish_dir = wish_dir.normalized()
 
 	var posture_scale := float(POSTURE_SPEED_SCALE.get(current_posture, 1.0)) if not is_bot else 1.0
-	var target_horiz := wish_dir * move_speed * posture_scale * scaled_input.length()
+	var sprint_scale := SPRINT_SPEED_MULTIPLIER if (sprinting and not is_bot) else 1.0
+	var target_horiz := wish_dir * move_speed * posture_scale * sprint_scale * scaled_input.length()
 	var current_horiz := Vector3(velocity.x, 0.0, velocity.z)
 	var rate := acceleration if wish_dir.length_squared() > 0.001 else deceleration
 	if not grounded:

@@ -8,6 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_fire.png" id="4_fire"]
 [ext_resource type="Script" path="res://scripts/ui/fire_joystick.gd" id="14_firejoy"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_medkit.png" id="15_medkit"]
+[ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_sprint.png" id="16_sprint"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_jump.png" id="5_jump"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_aim.png" id="6_aim"]
 [ext_resource type="Texture2D" path="res://assets/textures/ui/hud_icons/icon_reload.png" id="7_reload"]
@@ -183,6 +184,17 @@ offset_right = 988.0
 offset_bottom = 388.0
 focus_mode = 0
 icon = ExtResource("8_switch")
+icon_alignment = 1
+expand_icon = true
+
+[node name="SprintButton" type="Button" parent="Root/RightControls"]
+layout_mode = 0
+offset_left = 805.0
+offset_top = 310.0
+offset_right = 883.0
+offset_bottom = 388.0
+focus_mode = 0
+icon = ExtResource("16_sprint")
 icon_alignment = 1
 expand_icon = true
 

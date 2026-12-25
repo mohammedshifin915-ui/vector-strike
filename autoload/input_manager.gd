@@ -3,6 +3,7 @@ extends Node
 
 signal jump_requested
 signal fire_state_changed(is_firing: bool)
+signal sprint_state_changed(is_sprinting: bool)
 signal reload_requested
 signal weapon_switch_requested
 signal crouch_requested
@@ -18,6 +19,7 @@ var _jump_queued: bool = false
 var _jump_held: bool = false
 var _fire_held: bool = false
 var _aim_held: bool = false
+var _sprint_held: bool = false
 var _reload_queued: bool = false
 var _switch_queued: bool = false
 var _crouch_queued: bool = false
@@ -25,6 +27,11 @@ var _prone_queued: bool = false
 var _stand_queued: bool = false
 var _medkit_queued: bool = false
 var _mouse_look_active: bool = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		reset_inputs()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -91,6 +98,12 @@ func set_touch_fire(pressed: bool) -> void:
 
 func set_touch_aim(pressed: bool) -> void:
 	_aim_held = pressed
+
+
+func set_touch_sprint(pressed: bool) -> void:
+	if pressed != _sprint_held:
+		_sprint_held = pressed
+		sprint_state_changed.emit(_sprint_held)
 
 
 func trigger_touch_reload() -> void:
@@ -206,6 +219,11 @@ func is_aim_held() -> bool:
 	return _aim_held or kb_aim
 
 
+func is_sprint_held() -> bool:
+	var kb_sprint := Input.is_action_pressed("sprint") if InputMap.has_action("sprint") else Input.is_key_pressed(KEY_SHIFT)
+	return _sprint_held or kb_sprint
+
+
 func reset_inputs() -> void:
 	_touch_move = Vector2.ZERO
 	_touch_look_delta = Vector2.ZERO
@@ -216,6 +234,9 @@ func reset_inputs() -> void:
 		_fire_held = false
 		fire_state_changed.emit(false)
 	_aim_held = false
+	if _sprint_held:
+		_sprint_held = false
+		sprint_state_changed.emit(false)
 	_reload_queued = false
 	_switch_queued = false
 	_crouch_queued = false

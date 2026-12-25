@@ -34,6 +34,7 @@ const FireJoystickScript := preload("res://scripts/ui/fire_joystick.gd")
 @onready var aim_button: Button = $Root/RightControls/AimButton
 @onready var reload_button: Button = $Root/RightControls/ReloadButton
 @onready var switch_button: Button = $Root/RightControls/SwitchButton
+@onready var sprint_button: Button = $Root/RightControls/SprintButton
 @onready var crouch_button: Button = $Root/RightControls/CrouchButton
 @onready var prone_button: Button = $Root/RightControls/ProneButton
 @onready var stand_button: Button = $Root/RightControls/StandButton
@@ -99,6 +100,7 @@ const BASE_SIZES := {
 	"stand": Vector2(78, 78),
 	"switch": Vector2(78, 78),
 	"medkit": Vector2(78, 78),
+	"sprint": Vector2(78, 78),
 }
 
 
@@ -121,6 +123,13 @@ func _ready() -> void:
 		reload_button.pressed.connect(func(): InputManager.trigger_touch_reload())
 	if switch_button != null:
 		switch_button.pressed.connect(func(): InputManager.trigger_touch_weapon_switch())
+	if sprint_button != null:
+		sprint_button.button_down.connect(func(): InputManager.set_touch_sprint(true))
+		sprint_button.button_up.connect(func(): InputManager.set_touch_sprint(false))
+		sprint_button.visibility_changed.connect(func():
+			if not sprint_button.visible:
+				InputManager.set_touch_sprint(false)
+		)
 	if crouch_button != null:
 		crouch_button.pressed.connect(func(): InputManager.trigger_touch_crouch())
 	if prone_button != null:
@@ -219,7 +228,7 @@ func _apply_tactical_button_styles() -> void:
 	pressed.set_border_width_all(2)
 	pressed.set_corner_radius_all(18)
 
-	var buttons := [jump_button, aim_button, reload_button, switch_button, crouch_button, prone_button, stand_button, medkit_button, pause_button]
+	var buttons := [jump_button, aim_button, reload_button, switch_button, sprint_button, crouch_button, prone_button, stand_button, medkit_button, pause_button]
 	for b in buttons:
 		if b == null:
 			continue
@@ -286,6 +295,7 @@ func _get_control_map() -> Dictionary:
 		"stand": stand_button,
 		"switch": switch_button,
 		"medkit": medkit_button,
+		"sprint": sprint_button,
 	}
 
 
@@ -355,6 +365,18 @@ func _process(delta: float) -> void:
 	if death_overlay != null and death_overlay.visible and _bound_player != null and respawn_label != null:
 		var rem := _bound_player.get_respawn_remaining()
 		respawn_label.text = "Respawning in %.1fs..." % rem
+	if sprint_button != null and _bound_player != null:
+		var is_dead := _bound_player.health_component != null and _bound_player.health_component.is_dead
+		var can_sprint := _bound_player.current_posture == PlayerController.Posture.STANDING and not _bound_player.is_healing and not is_dead
+		sprint_button.disabled = not can_sprint
+		if not can_sprint:
+			InputManager.set_touch_sprint(false)
+			sprint_button.modulate = Color(0.55, 0.58, 0.62, 0.55)
+		elif _bound_player.is_sprinting:
+			sprint_button.modulate = Color(1.0, 0.42, 0.42, 1.0)
+		else:
+			var sp_op := float((_layout_data.get("sprint", {}) as Dictionary).get("opacity", 0.82))
+			sprint_button.modulate = Color(1.0, 1.0, 1.0, sp_op)
 
 
 func _on_thermal_warning_changed(active: bool, msg: String) -> void:
