@@ -17,13 +17,18 @@
 [ext_resource type="Script" path="res://scripts/core/graphics_settings.gd" id="15_t30g7"]
 [ext_resource type="PackedScene" path="res://scenes/ui/touch_hud.tscn" id="16_ycjcf"]
 [ext_resource type="Script" path="res://scripts/ui/touch_hud.gd" id="17_7a0g2"]
+[ext_resource type="Texture2D" path="res://assets/textures/dustyard/tex_sky_clouds.png" id="18_clouds"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_x8xfs"]
-sky_top_color = Color(0.2, 0.34, 0.54, 1)
-sky_horizon_color = Color(0.7, 0.79, 0.89, 1)
-sky_curve = 0.09
-ground_bottom_color = Color(0.45, 0.52, 0.6, 1)
-ground_horizon_color = Color(0.7, 0.79, 0.89, 1)
+sky_top_color = Color(0.14, 0.36, 0.68, 1)
+sky_horizon_color = Color(0.68, 0.80, 0.92, 1)
+sky_curve = 0.08
+sky_cover = ExtResource("18_clouds")
+sky_cover_modulate = Color(0.92, 0.96, 1.0, 0.82)
+ground_bottom_color = Color(0.42, 0.50, 0.58, 1)
+ground_horizon_color = Color(0.68, 0.78, 0.88, 1)
+sun_angle_max = 12.0
+sun_curve = 0.16
 
 [sub_resource type="Sky" id="Sky_u3d5m"]
 sky_material = SubResource("ProceduralSkyMaterial_x8xfs")
@@ -35,14 +40,14 @@ ambient_light_source = 3
 ambient_light_color = Color(0.76, 0.84, 0.96, 1)
 ambient_light_sky_contribution = 0.68
 ambient_light_energy = 0.42
-tonemap_mode = 3
-tonemap_exposure = 0.88
+tonemap_mode = 2
+tonemap_exposure = 0.90
 tonemap_white = 1.25
 fog_enabled = true
 fog_mode = 1
 fog_light_color = Color(0.74, 0.82, 0.92, 1)
 fog_density = 0.22
-fog_sky_affect = 0.08
+fog_sky_affect = 0.07
 fog_depth_begin = 58.0
 fog_depth_end = 250.0
 
