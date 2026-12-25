@@ -785,6 +785,8 @@ func _respawn() -> void:
 		client_sync_respawn.rpc(pos, yaw)
 	else:
 		client_sync_respawn(pos, yaw)
+	if _is_authoritative():
+		MatchReplayManager.record_respawn_event(peer_id, pos)
 
 
 func can_start_medkit() -> bool:

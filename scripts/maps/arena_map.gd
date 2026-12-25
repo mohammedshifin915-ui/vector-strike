@@ -44,6 +44,12 @@ func _ready() -> void:
 
 	if match_manager != null and (not multiplayer.has_multiplayer_peer() or multiplayer.is_server()):
 		match_manager.start_match()
+		MatchReplayManager.begin_recording(map_id, map_display_name, int(match_manager.game_mode), NetworkManager.is_online_match())
+		for p_node: Node in PlayerManager.get_all_players():
+			if p_node is PlayerController:
+				var pc := p_node as PlayerController
+				var entry: Dictionary = match_manager.scores.get(pc.peer_id, {})
+				MatchReplayManager.register_player_actor(pc, str(entry.get("name", "")))
 
 	if not GameStateManager.is_dedicated_server:
 		GraphicsSettings.apply_map_graphics(self)
@@ -86,6 +92,7 @@ func _register_actor_for_match(actor: PlayerController, display_name: String) ->
 	if match_manager == null or actor == null:
 		return
 	match_manager.register_participant(actor.peer_id, display_name, actor.team_id)
+	MatchReplayManager.register_player_actor(actor, display_name)
 	if (not multiplayer.has_multiplayer_peer() or multiplayer.is_server()) and actor.health_component != null:
 		if not actor.health_component.died.is_connected(_on_actor_died):
 			actor.health_component.died.connect(_on_actor_died)
@@ -97,6 +104,8 @@ func _on_actor_died(victim_id: int, attacker_id: int) -> void:
 
 
 func _exit_tree() -> void:
+	if MatchReplayManager.is_recording and (not multiplayer.has_multiplayer_peer() or multiplayer.is_server()):
+		MatchReplayManager.abort_recording()
 	if NetworkManager.peer_joined.is_connected(_on_online_peer_joined):
 		NetworkManager.peer_joined.disconnect(_on_online_peer_joined)
 	if NetworkManager.peer_left.is_connected(_on_online_peer_left):
@@ -134,6 +143,7 @@ func _on_online_peer_joined(peer_id: int) -> void:
 
 func _on_online_peer_left(peer_id: int) -> void:
 	if multiplayer.is_server():
+		MatchReplayManager.record_disconnect_event(peer_id)
 		rpc_despawn_player.rpc(peer_id)
 
 

@@ -639,6 +639,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "PLAY AGAIN"
 
+[node name="HoloWarRoomButton" type="Button" parent="Root/ScoreboardOverlay/Panel/VBox/ButtonsRow"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "OPEN HOLO WAR ROOM"
+
 [node name="ExitMenuButton" type="Button" parent="Root/ScoreboardOverlay/Panel/VBox/ButtonsRow"]
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2

@@ -76,6 +76,7 @@ func record_kill(killer_peer_id: int, victim_peer_id: int) -> void:
 
 	var victim_name := str(scores[victim_peer_id]["name"])
 	kill_recorded.emit(killer_peer_id, victim_peer_id, killer_name, victim_name)
+	MatchReplayManager.record_kill_event(killer_peer_id, victim_peer_id, killer_name, victim_name, team_scores)
 	scoreboard_updated.emit(get_sorted_scoreboard())
 	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
 		client_sync_scoreboard.rpc(scores)
@@ -144,6 +145,7 @@ func end_match() -> void:
 	_compute_winner()
 	current_phase = NetworkProtocol.MatchPhase.POST_MATCH
 	time_remaining = 0.0
+	MatchReplayManager.finish_recording(winner_title, scores, team_scores, true)
 	phase_changed.emit(current_phase)
 	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
 		client_sync_scoreboard.rpc(scores)

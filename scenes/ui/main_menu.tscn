@@ -65,6 +65,11 @@ custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 text = "ONLINE LOBBY"
 
+[node name="HoloWarRoomButton" type="Button" parent="CenterBox"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "HOLO WAR ROOM"
+
 [node name="SettingsButton" type="Button" parent="CenterBox"]
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2

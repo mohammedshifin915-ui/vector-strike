@@ -6,6 +6,7 @@ extends CanvasLayer
 const HITMARKER_SFX := preload("res://assets/audio/sfx_hitmarker.wav")
 const KILL_SFX := preload("res://assets/audio/sfx_kill.wav")
 const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
+const HOLO_WAR_ROOM_SCENE := "res://scenes/ui/holo_war_room.tscn"
 const HudLayoutManagerScript := preload("res://scripts/ui/hud_layout_manager.gd")
 const FireJoystickScript := preload("res://scripts/ui/fire_joystick.gd")
 
@@ -64,6 +65,7 @@ const FireJoystickScript := preload("res://scripts/ui/fire_joystick.gd")
 @onready var scoreboard_overlay: Control = $Root/ScoreboardOverlay
 @onready var scoreboard_list: VBoxContainer = $Root/ScoreboardOverlay/Panel/VBox/ScoreList
 @onready var play_again_button: Button = $Root/ScoreboardOverlay/Panel/VBox/ButtonsRow/PlayAgainButton
+@onready var holo_war_room_button: Button = $Root/ScoreboardOverlay/Panel/VBox/ButtonsRow/HoloWarRoomButton
 @onready var exit_menu_button: Button = $Root/ScoreboardOverlay/Panel/VBox/ButtonsRow/ExitMenuButton
 
 var _bound_player: PlayerController
@@ -162,6 +164,8 @@ func _ready() -> void:
 		scoreboard_overlay.visible = false
 	if play_again_button != null:
 		play_again_button.pressed.connect(_on_restart_pressed)
+	if holo_war_room_button != null:
+		holo_war_room_button.pressed.connect(_on_holo_war_room_pressed)
 	if exit_menu_button != null:
 		exit_menu_button.pressed.connect(_on_main_menu_pressed)
 	if hitmarker != null:
@@ -807,11 +811,23 @@ func _on_restart_pressed() -> void:
 
 func _on_main_menu_pressed() -> void:
 	InputManager.reset_inputs()
+	get_tree().paused = false
 	GameStateManager.set_paused(false)
 	if NetworkManager.is_online_match():
 		await NetworkManager.leave_match()
 	GameStateManager.transition_to(GameStateManager.State.MAIN_MENU)
 	SceneManager.change_scene(MAIN_MENU_SCENE)
+
+
+func _on_holo_war_room_pressed() -> void:
+	InputManager.reset_inputs()
+	get_tree().paused = false
+	GameStateManager.set_paused(false)
+	if NetworkManager.is_online_match():
+		await NetworkManager.leave_match()
+	MatchReplayManager.return_scene_path = MAIN_MENU_SCENE
+	GameStateManager.transition_to(GameStateManager.State.MAIN_MENU)
+	SceneManager.change_scene(HOLO_WAR_ROOM_SCENE)
 
 
 var _weapon_icon: TextureRect
