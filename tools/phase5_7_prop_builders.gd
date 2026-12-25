@@ -285,3 +285,148 @@ static func add_streetlight(parent: Node3D, pos: Vector3, yaw_deg: float, pole_m
 	add_box_mesh(body, Vector3(0.45, 0.16, 0.75), Vector3(0, 6.32, 1.55), lamp_mat)
 	add_box_collider(body, Vector3(0.4, 6.4, 0.4), Vector3(0, 3.2, 0))
 	return body
+
+
+static func add_accessible_building(
+	parent: Node3D,
+	bname: String,
+	pos: Vector3,
+	size: Vector3,
+	yaw_deg: float,
+	wall_mat: Material,
+	trim_mat: Material,
+	glass_mat: Material,
+	shutter_mat: Material,
+	floor_mat: Material,
+	interior_theme: String = "office",
+	has_back_door: bool = true
+) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = bname
+	body.collision_layer = 1
+	body.position = pos
+	body.rotation_degrees = Vector3(0, yaw_deg, 0)
+	parent.add_child(body)
+
+	var w := size.x
+	var h := size.y
+	var d := size.z
+	var wt := 0.55
+	var door_w := 3.4
+	var door_h := 2.9
+
+	# Floor slab & ceiling roof slab (walkable interior at y = 0.22 local)
+	add_box_mesh(body, Vector3(w, 0.22, d), Vector3(0, 0.11, 0), floor_mat)
+	add_box_collider(body, Vector3(w, 0.22, d), Vector3(0, 0.11, 0))
+	add_box_mesh(body, Vector3(w + 0.5, 0.45, d + 0.5), Vector3(0, h + 0.15, 0), trim_mat)
+	add_box_collider(body, Vector3(w + 0.5, 0.45, d + 0.5), Vector3(0, h + 0.15, 0))
+
+	# Parapet rim walls
+	add_box_mesh(body, Vector3(w + 0.4, 0.65, 0.3), Vector3(0, h + 0.6, d * 0.5), trim_mat)
+	add_box_mesh(body, Vector3(w + 0.4, 0.65, 0.3), Vector3(0, h + 0.6, -d * 0.5), trim_mat)
+	add_box_mesh(body, Vector3(0.3, 0.65, d), Vector3(w * 0.5, h + 0.6, 0), trim_mat)
+	add_box_mesh(body, Vector3(0.3, 0.65, d), Vector3(-w * 0.5, h + 0.6, 0), trim_mat)
+
+	# Side walls (-X / +X)
+	add_box_mesh(body, Vector3(wt, h, d), Vector3(-w * 0.5 + wt * 0.5, h * 0.5, 0), wall_mat)
+	add_box_collider(body, Vector3(wt, h, d), Vector3(-w * 0.5 + wt * 0.5, h * 0.5, 0))
+	add_box_mesh(body, Vector3(wt, h, d), Vector3(w * 0.5 - wt * 0.5, h * 0.5, 0), wall_mat)
+	add_box_collider(body, Vector3(wt, h, d), Vector3(w * 0.5 - wt * 0.5, h * 0.5, 0))
+
+	# Front (+Z) wall with open doorway + frame + lintel + canopy
+	var seg_w := maxf(1.2, (w - door_w) * 0.5)
+	for sx: float in [-1.0, 1.0]:
+		var wx: float = sx * (door_w * 0.5 + seg_w * 0.5)
+		add_box_mesh(body, Vector3(seg_w, h, wt), Vector3(wx, h * 0.5, d * 0.5 - wt * 0.5), wall_mat)
+		add_box_collider(body, Vector3(seg_w, h, wt), Vector3(wx, h * 0.5, d * 0.5 - wt * 0.5))
+		# Exterior framed windows on front wall
+		add_box_mesh(body, Vector3(minf(2.2, seg_w * 0.65), 1.6, 0.14), Vector3(wx, 2.4, d * 0.5 + 0.05), trim_mat)
+		add_box_mesh(body, Vector3(minf(1.9, seg_w * 0.55), 1.3, 0.18), Vector3(wx, 2.4, d * 0.5 + 0.05), glass_mat)
+	add_box_mesh(body, Vector3(door_w, h - door_h, wt), Vector3(0, door_h + (h - door_h) * 0.5, d * 0.5 - wt * 0.5), wall_mat)
+	add_box_collider(body, Vector3(door_w, h - door_h, wt), Vector3(0, door_h + (h - door_h) * 0.5, d * 0.5 - wt * 0.5))
+	# Door frame jambs & canopy
+	add_box_mesh(body, Vector3(0.22, door_h, wt + 0.2), Vector3(-door_w * 0.5, door_h * 0.5, d * 0.5 - wt * 0.5), shutter_mat)
+	add_box_mesh(body, Vector3(0.22, door_h, wt + 0.2), Vector3(door_w * 0.5, door_h * 0.5, d * 0.5 - wt * 0.5), shutter_mat)
+	add_box_mesh(body, Vector3(door_w + 1.0, 0.22, 1.5), Vector3(0, door_h + 0.12, d * 0.5 + 0.65), trim_mat)
+
+	# Back (-Z) wall: open rear doorway if has_back_door else solid wall with windows
+	if has_back_door:
+		for sx: float in [-1.0, 1.0]:
+			var wx: float = sx * (door_w * 0.5 + seg_w * 0.5)
+			add_box_mesh(body, Vector3(seg_w, h, wt), Vector3(wx, h * 0.5, -d * 0.5 + wt * 0.5), wall_mat)
+			add_box_collider(body, Vector3(seg_w, h, wt), Vector3(wx, h * 0.5, -d * 0.5 + wt * 0.5))
+		add_box_mesh(body, Vector3(door_w, h - door_h, wt), Vector3(0, door_h + (h - door_h) * 0.5, -d * 0.5 + wt * 0.5), wall_mat)
+		add_box_collider(body, Vector3(door_w, h - door_h, wt), Vector3(0, door_h + (h - door_h) * 0.5, -d * 0.5 + wt * 0.5))
+		add_box_mesh(body, Vector3(0.22, door_h, wt + 0.2), Vector3(-door_w * 0.5, door_h * 0.5, -d * 0.5 + wt * 0.5), shutter_mat)
+		add_box_mesh(body, Vector3(0.22, door_h, wt + 0.2), Vector3(door_w * 0.5, door_h * 0.5, -d * 0.5 + wt * 0.5), shutter_mat)
+	else:
+		add_box_mesh(body, Vector3(w, h, wt), Vector3(0, h * 0.5, -d * 0.5 + wt * 0.5), wall_mat)
+		add_box_collider(body, Vector3(w, h, wt), Vector3(0, h * 0.5, -d * 0.5 + wt * 0.5))
+
+	# Corner pilasters
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			add_box_mesh(body, Vector3(0.6, h + 0.2, 0.6), Vector3(sx * (w * 0.5 - 0.1), h * 0.5, sz * (d * 0.5 - 0.1)), trim_mat)
+
+	# Interior details & LOD-culled furniture
+	add_interior_furniture(body, w, h, d, trim_mat, shutter_mat, interior_theme)
+	return body
+
+
+static func add_interior_furniture(
+	parent: Node3D,
+	w: float,
+	h: float,
+	d: float,
+	trim_mat: Material,
+	metal_mat: Material,
+	theme_id: String = "office"
+) -> void:
+	var props := Node3D.new()
+	props.name = "InteriorProps"
+	parent.add_child(props)
+
+	var screen_col := Color(0.22, 0.72, 0.92) if theme_id != "military" else Color(0.92, 0.32, 0.24)
+	var screen_mat := make_mat(screen_col, 0.2, 0.0, 1.4)
+	var lamp_mat := make_mat(Color(0.88, 0.94, 1.0) if theme_id == "arctic" else Color(1.0, 0.95, 0.84), 0.2, 0.0, 1.5)
+	var desk_mat := make_mat(Color(0.32, 0.26, 0.20) if theme_id == "office" else Color(0.22, 0.26, 0.24), 0.78, 0.15)
+
+	# Ceiling light strips (zero real-time OmniLight3D cost)
+	for lx: float in [-w * 0.22, w * 0.22]:
+		var lm := add_box_mesh(props, Vector3(2.2, 0.10, 0.45), Vector3(lx, h - 0.22, 0), lamp_mat)
+		lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lm.visibility_range_end = 48.0
+
+	# Interior overhead pipe run
+	var pipe := add_cyl_mesh(props, 0.10, w - 2.0, Vector3(0, h - 0.45, -d * 0.30), metal_mat, Vector3(0, 0, 90))
+	pipe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pipe.visibility_range_end = 48.0
+
+	# Left-side desk + computer terminal
+	var dx := -w * 0.28
+	var dz := -d * 0.18
+	var desk := add_box_mesh(props, Vector3(2.4, 0.78, 1.0), Vector3(dx, 0.61, dz), desk_mat)
+	desk.visibility_range_end = 48.0
+	var mon := add_box_mesh(props, Vector3(0.95, 0.55, 0.08), Vector3(dx, 1.32, dz - 0.25), screen_mat)
+	mon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mon.visibility_range_end = 48.0
+	if parent is StaticBody3D:
+		add_box_collider(parent as StaticBody3D, Vector3(2.4, 0.78, 1.0), Vector3(dx, 0.61, dz))
+
+	# Right-side storage shelf / server rack
+	var sx := w * 0.28
+	var sz := d * 0.16
+	var rack := add_box_mesh(props, Vector3(1.2, 2.2, 2.4), Vector3(sx, 1.32, sz), trim_mat)
+	rack.visibility_range_end = 48.0
+	var rlight := add_box_mesh(props, Vector3(0.08, 1.6, 0.35), Vector3(sx - 0.62, 1.4, sz), screen_mat)
+	rlight.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rlight.visibility_range_end = 48.0
+	if parent is StaticBody3D:
+		add_box_collider(parent as StaticBody3D, Vector3(1.2, 2.2, 2.4), Vector3(sx, 1.32, sz))
+
+	# Central tactical table / counter cover (allows interior gunfights without blocking doors)
+	if w >= 12.0:
+		var tbl := add_box_mesh(props, Vector3(2.6, 0.92, 1.3), Vector3(0, 0.68, 0), metal_mat)
+		tbl.visibility_range_end = 48.0
+		if parent is StaticBody3D:
+			add_box_collider(parent as StaticBody3D, Vector3(2.6, 0.92, 1.3), Vector3(0, 0.68, 0))

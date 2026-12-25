@@ -14,6 +14,7 @@ const SPAWN_SCRIPT := preload("res://scripts/maps/spawn_point.gd")
 const GFX_SCRIPT := preload("res://scripts/core/graphics_settings.gd")
 const MATCH_SCRIPT := preload("res://scripts/game_modes/match_manager.gd")
 const ENV_SCRIPT := preload("res://scripts/maps/snow_base_environment.gd")
+const B := preload("res://tools/phase5_7_prop_builders.gd")
 
 const PLAYER_SCENE := preload("res://scenes/player/player.tscn")
 const BOT_SCENE := preload("res://scenes/bots/enemy_bot.tscn")
@@ -230,9 +231,14 @@ func _build_main_military_complex(parent: Node3D) -> void:
 	# Exterior HVAC & pipes
 	_add_static_box(z, "HVACUnit", Vector3(cx - 10.0, 6.4, cz + 8.0), Vector3(2.8, 1.4, 2.2), _mat_dark_trim)
 	_add_visual_box(z, "PipeRun", Vector3(cx - 13.1, 3.6, cz), Vector3(0.25, 0.25, 16.0), _mat_dark_trim)
-	# Interior tactical cover
+	# Interior tactical cover + Arctic command facility furniture
 	_add_static_box(z, "InnerCoverA", Vector3(cx - 4.5, 0.9, cz), Vector3(3.2, 1.3, 1.2), MAT_METAL)
 	_add_static_box(z, "InnerCoverB", Vector3(cx + 4.5, 0.9, cz), Vector3(3.2, 1.3, 1.2), MAT_METAL)
+	var main_int := StaticBody3D.new()
+	main_int.name = "MainComplexInterior"
+	main_int.position = Vector3(cx, 0.15, cz)
+	_add(z, main_int)
+	B.add_interior_furniture(main_int, 22.0, 5.2, 18.0, MAT_CONC, MAT_METAL, "arctic")
 	# Foundation snowdrifts
 	_add_visual_box(z, "DriftN", Vector3(cx - 8.0, 0.22, cz - 11.0), Vector3(9.0, 0.45, 1.4), MAT_SNOW)
 	_add_visual_box(z, "DriftS", Vector3(cx + 8.0, 0.22, cz + 11.0), Vector3(9.0, 0.45, 1.4), MAT_SNOW)
@@ -266,6 +272,11 @@ func _build_comms_station(parent: Node3D) -> void:
 	_add_static_box(z, "SatPedestal", Vector3(cx + 3.0, 5.6, cz - 3.0), Vector3(1.2, 1.6, 1.2), _mat_dark_trim)
 	_add_static_box(z, "UtilityCab1", Vector3(cx + 10.5, 1.1, cz - 4.0), Vector3(1.8, 2.2, 1.4), MAT_METAL)
 	_add_static_box(z, "UtilityCab2", Vector3(cx + 10.5, 1.1, cz + 4.0), Vector3(1.8, 2.2, 1.4), MAT_METAL)
+	var comms_int := StaticBody3D.new()
+	comms_int.name = "CommsInterior"
+	comms_int.position = Vector3(cx, 0.15, cz)
+	_add(z, comms_int)
+	B.add_interior_furniture(comms_int, 13.0, 4.2, 11.0, MAT_CONC, MAT_METAL, "arctic")
 
 
 func _build_vehicle_maintenance_area(parent: Node3D) -> void:
@@ -330,6 +341,11 @@ func _build_arctic_research_facility(parent: Node3D) -> void:
 	_add_static_box(z, "ObsDeck", Vector3(cx - 17.5, 1.6, cz - 6.0), Vector3(6.0, 0.4, 10.0), MAT_METAL)
 	var ramp := _add_static_box(z, "ObsRamp", Vector3(cx - 17.5, 0.85, cz - 14.2), Vector3(3.6, 0.35, 7.2), MAT_CONC)
 	ramp.rotation_degrees.x = 13.5
+	var lab_int := StaticBody3D.new()
+	lab_int.name = "ResearchLabInterior"
+	lab_int.position = Vector3(cx, 0.15, cz)
+	_add(z, lab_int)
+	B.add_interior_furniture(lab_int, 19.0, 4.8, 15.0, MAT_CONC, MAT_METAL, "arctic")
 
 
 func _build_storage_supply_zone(parent: Node3D) -> void:

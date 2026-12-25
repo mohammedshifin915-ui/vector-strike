@@ -238,6 +238,8 @@ func _apply_map_nodes_recursive(node: Node, cfg: Dictionary, profile: Dictionary
 		dl.light_energy = float(profile["sun_energy"]) * (0.92 if preset_key == "low" else 1.0)
 	elif node is GPUParticles3D:
 		(node as GPUParticles3D).amount_ratio = float(cfg["particle_ratio"])
+	elif node.name == "InteriorProps" and node is Node3D:
+		(node as Node3D).visible = (preset_key != "low")
 
 	for child in node.get_children():
 		_apply_map_nodes_recursive(child, cfg, profile, preset_key)

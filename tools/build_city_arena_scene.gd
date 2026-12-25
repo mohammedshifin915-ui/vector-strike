@@ -170,11 +170,11 @@ func _build_scene() -> Node3D:
 		B.add_box_mesh(root, Vector3(16, 22 + (i % 3) * 10, 14), Vector3(sx, 11, -105), skyline_mat)
 		B.add_box_mesh(root, Vector3(16, 20 + ((i + 1) % 3) * 9, 14), Vector3(sx, 10, 105), skyline_mat)
 
-	# Detailed City Buildings
+	# Detailed City Buildings (WestStorefrontB, EastCommercialB & CentralCheckpoint are accessible with interiors)
 	B.add_detailed_building(nav, "WestApartmentA", Vector3(-62, 0.18, -32), Vector3(18, 11.5, 14), 0.0, MAT_BRICK, trim_mat, glass_mat, MAT_SHUTTER, true)
-	B.add_detailed_building(nav, "WestStorefrontB", Vector3(-56, 0.18, 34), Vector3(16, 8.2, 13), 0.0, MAT_PLASTER, trim_mat, glass_mat, MAT_SHUTTER, false)
+	B.add_accessible_building(nav, "WestStorefrontB", Vector3(-56, 0.18, 34), Vector3(16, 5.2, 13), 0.0, MAT_PLASTER, trim_mat, glass_mat, MAT_SHUTTER, MAT_SIDEWALK, "office", true)
 	B.add_detailed_building(nav, "EastOfficeTower", Vector3(60, 0.18, -30), Vector3(18, 14.2, 15), 180.0, MAT_PLASTER, trim_mat, glass_mat, MAT_SHUTTER, true)
-	B.add_detailed_building(nav, "EastCommercialB", Vector3(58, 0.18, 34), Vector3(17, 9.5, 14), 180.0, MAT_BRICK, trim_mat, glass_mat, MAT_SHUTTER, true)
+	B.add_accessible_building(nav, "EastCommercialB", Vector3(58, 0.18, 34), Vector3(17, 5.4, 14), 180.0, MAT_BRICK, trim_mat, glass_mat, MAT_SHUTTER, MAT_SIDEWALK, "office", true)
 	B.add_detailed_building(nav, "NorthMidOffice", Vector3(26, 0.18, -48), Vector3(14, 10.2, 12), 0.0, MAT_PLASTER, trim_mat, glass_mat, MAT_SHUTTER, false)
 	B.add_detailed_building(nav, "SouthCornerShop", Vector3(-26, 0.18, 48), Vector3(14, 7.6, 12), 180.0, MAT_BRICK, trim_mat, glass_mat, MAT_SHUTTER, false)
 
@@ -195,16 +195,8 @@ func _build_scene() -> Node3D:
 	B.add_box_mesh(deck, Vector3(10.0, 0.35, 3.4), Vector3(14.5, 1.9, 4.5), MAT_SIDEWALK, Vector3(0, 0, -21.0))
 	B.add_box_collider(deck, Vector3(10.0, 0.35, 3.4), Vector3(14.5, 1.9, 4.5), Vector3(0, 0, -21.0))
 
-	# Central Urban Security Checkpoint Booth
-	var cp := StaticBody3D.new()
-	cp.name = "CentralCheckpoint"
-	cp.collision_layer = 1
-	cp.position = Vector3(0, 0.0, 0)
-	nav.add_child(cp)
-	B.add_box_mesh(cp, Vector3(4.2, 2.8, 3.4), Vector3(0, 1.4, 0), MAT_PLASTER)
-	B.add_box_collider(cp, Vector3(4.2, 2.8, 3.4), Vector3(0, 1.4, 0))
-	B.add_box_mesh(cp, Vector3(6.4, 0.3, 5.4), Vector3(0, 2.95, 0), trim_mat)
-	B.add_box_mesh(cp, Vector3(3.2, 1.1, 3.5), Vector3(0, 1.65, 0), glass_mat)
+	# Central Urban Security Checkpoint Booth (accessible walk-through interior)
+	B.add_accessible_building(nav, "CentralCheckpoint", Vector3(0, 0.0, 0), Vector3(7.2, 3.6, 5.8), 0.0, MAT_PLASTER, trim_mat, glass_mat, MAT_SHUTTER, MAT_SIDEWALK, "office", true)
 
 	# Rubble / Damaged Corner (South-East)
 	var rubble := StaticBody3D.new()
@@ -308,4 +300,5 @@ func _build_scene() -> Node3D:
 func _set_owner_recursive(node: Node, owner_node: Node) -> void:
 	for c in node.get_children():
 		c.owner = owner_node
-		_set_owner_recursive(c, owner_node)
+		if c.scene_file_path.is_empty():
+			_set_owner_recursive(c, owner_node)

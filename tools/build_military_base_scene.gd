@@ -176,19 +176,20 @@ func _build_scene() -> Node3D:
 		B.add_box_mesh(hangar, Vector3(0.45, 0.45, 19.0), Vector3(tx, 7.1, 0), steel_mat)
 	for ex in [-12.8, 12.8]:
 		B.add_box_mesh(hangar, Vector3(0.5, 1.2, 19.0), Vector3(ex, 6.6, 0), MAT_HAZARD)
+	B.add_interior_furniture(hangar, 22.0, 6.8, 16.0, trim_mat, steel_mat, "military")
 
-	# West HQ & Barracks (BLUE Sector)
-	B.add_detailed_building(nav, "MilitaryHQ", Vector3(-62, 0.0, -28), Vector3(18, 9.5, 14), 0.0, MAT_BUNKER, trim_mat, glass_mat, MAT_OLIVE, false)
+	# West HQ & Barracks (MilitaryHQ accessible with Operations Room interior)
+	B.add_accessible_building(nav, "MilitaryHQ", Vector3(-62, 0.0, -28), Vector3(18, 5.6, 14), 0.0, MAT_BUNKER, trim_mat, glass_mat, MAT_OLIVE, MAT_RUNWAY, "military", true)
 	B.add_detailed_building(nav, "WestBarracks", Vector3(-60, 0.0, 28), Vector3(17, 7.2, 12), 0.0, MAT_CORR, trim_mat, glass_mat, MAT_OLIVE, false)
 
-	# East Motor Pool & Command Storage (RED Sector)
-	B.add_detailed_building(nav, "EastCommand", Vector3(62, 0.0, -28), Vector3(18, 9.0, 14), 180.0, MAT_BUNKER, trim_mat, glass_mat, MAT_OLIVE, false)
+	# East Motor Pool & Command Storage (EastCommand accessible with Command Room interior)
+	B.add_accessible_building(nav, "EastCommand", Vector3(62, 0.0, -28), Vector3(18, 5.6, 14), 180.0, MAT_BUNKER, trim_mat, glass_mat, MAT_OLIVE, MAT_RUNWAY, "military", true)
 	B.add_detailed_building(nav, "EastStorageBay", Vector3(60, 0.0, 28), Vector3(17, 7.6, 12), 180.0, MAT_CORR, trim_mat, glass_mat, MAT_OLIVE, false)
 
-	# South Communications Center + Radar Dish
-	B.add_detailed_building(nav, "CommsBunker", Vector3(0, 0.0, 52), Vector3(18, 6.8, 12), 180.0, MAT_BUNKER, steel_mat, glass_mat, MAT_OLIVE, false)
-	B.add_cyl_mesh(nav, 0.45, 5.5, Vector3(4.5, 9.5, 52), steel_mat, Vector3.ZERO, 0.25)
-	B.add_cyl_mesh(nav, 2.2, 0.45, Vector3(4.5, 12.2, 51.0), MAT_OLIVE, Vector3(-55, 0, 0), 0.4)
+	# South Communications Center (accessible Comms Room + Radar Dish)
+	B.add_accessible_building(nav, "CommsBunker", Vector3(0, 0.0, 52), Vector3(18, 5.2, 12), 180.0, MAT_BUNKER, steel_mat, glass_mat, MAT_OLIVE, MAT_RUNWAY, "military", true)
+	B.add_cyl_mesh(nav, 0.45, 5.5, Vector3(4.5, 8.2, 52), steel_mat, Vector3.ZERO, 0.25)
+	B.add_cyl_mesh(nav, 2.2, 0.45, Vector3(4.5, 10.9, 51.0), MAT_OLIVE, Vector3(-55, 0, 0), 0.4)
 
 	# North Fuel Depot (3 Cylindrical Tanks) + 2 Elevated Guard Towers
 	B.add_fuel_tank(nav, "FuelTank_1", Vector3(-6, 0.0, -48), 90.0, MAT_RUST, steel_mat)
@@ -290,4 +291,5 @@ func _build_scene() -> Node3D:
 func _set_owner_recursive(node: Node, owner_node: Node) -> void:
 	for c in node.get_children():
 		c.owner = owner_node
-		_set_owner_recursive(c, owner_node)
+		if c.scene_file_path.is_empty():
+			_set_owner_recursive(c, owner_node)

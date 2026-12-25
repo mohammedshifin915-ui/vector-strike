@@ -160,22 +160,23 @@ func apply_customization(raw_cfg: Dictionary) -> void:
 		_model_root.scale = bscale
 
 	if not GameStateManager.is_dedicated_server:
-		_apply_outfit_colors(str(cfg["outfit_id"]))
-		_rebuild_accessories(cfg)
+		_apply_outfit_colors(str(cfg["outfit_id"]), char_meta)
+		_rebuild_accessories(cfg, char_meta)
 
 
 func get_customization() -> Dictionary:
 	return _current_customization.duplicate()
 
 
-func _apply_outfit_colors(outfit_id: String) -> void:
+func _apply_outfit_colors(outfit_id: String, char_meta: Dictionary = {}) -> void:
 	if _model_root == null:
 		return
 	var outfit := CosmeticRegistryScript.get_outfit(outfit_id)
 	var jacket_col: Color = outfit.get("jacket", Color(0.24, 0.27, 0.32))
 	var pants_col: Color = outfit.get("pants", Color(0.18, 0.20, 0.23))
 	var boots_col: Color = outfit.get("boots", Color(0.10, 0.10, 0.11))
-	var rough := float(outfit.get("roughness", 0.72))
+	var gear_tint: Color = char_meta.get("gear_tint", Color(0.22, 0.25, 0.22))
+	var rough := float(outfit.get("roughness", 0.84))
 	var is_default_outfit := (outfit_id == "outfit_default")
 
 	var stack: Array[Node] = [_model_root]
@@ -184,11 +185,9 @@ func _apply_outfit_colors(outfit_id: String) -> void:
 		if cur is MeshInstance3D:
 			var mi := cur as MeshInstance3D
 			var sname := mi.name.to_lower()
-			# Never tint human skin, eyes, eyebrows, eyelashes, hair, or tactical headgear.
-			if sname.contains("base") or sname.contains("eye") or sname.contains("brow") or sname.contains("lash") \
+			if sname.contains("eye") or sname.contains("brow") or sname.contains("lash") \
 					or sname.contains("hair") or sname.contains("short") or sname.contains("bob") \
-					or sname.contains("braid") or sname.contains("ponytail") or sname.contains("afro") \
-					or sname.contains("headset") or sname.contains("goggle"):
+					or sname.contains("braid") or sname.contains("ponytail") or sname.contains("afro"):
 				mi.set_surface_override_material(0, null)
 			else:
 				var surf_count := mi.mesh.get_surface_count() if mi.mesh != null else 0
@@ -196,21 +195,34 @@ func _apply_outfit_colors(outfit_id: String) -> void:
 					var base_mat := mi.get_active_material(s)
 					var mat := (base_mat.duplicate() if base_mat is StandardMaterial3D else StandardMaterial3D.new()) as StandardMaterial3D
 					var has_tex := mat.albedo_texture != null
-					if is_default_outfit and has_tex:
-						mat.albedo_color = Color.WHITE
-					elif sname.contains("boot") or sname.contains("shoe") or s == 2:
-						mat.albedo_color = Color.WHITE.lerp(boots_col, 0.70) if has_tex else boots_col
+					if sname.contains("base"):
+						mat.roughness = 0.62
+						mat.metallic = 0.0
+					elif sname.contains("headset") or sname.contains("goggle"):
+						mat.roughness = 0.34
+						mat.metallic = 0.45
+					elif sname.contains("vest") or sname.contains("rig") or sname.contains("backpack"):
+						mat.albedo_color = gear_tint if is_default_outfit else gear_tint.lerp(jacket_col, 0.5)
+						mat.roughness = 0.82
+						mat.metallic = 0.08
+					elif sname.contains("shoe") or sname.contains("boot") or s == 2:
+						mat.albedo_color = Color(0.92, 0.92, 0.92) if (is_default_outfit and has_tex) else (Color.WHITE.lerp(boots_col, 0.70) if has_tex else boots_col)
+						mat.roughness = 0.56
+						mat.metallic = 0.06
 					elif sname.contains("pant") or sname.contains("leg") or s == 1:
-						mat.albedo_color = Color.WHITE.lerp(pants_col, 0.65) if has_tex else pants_col
-					elif s == 0:
-						mat.albedo_color = Color.WHITE.lerp(jacket_col, 0.65) if has_tex else jacket_col
-					mat.roughness = rough
+						mat.albedo_color = Color.WHITE if (is_default_outfit and has_tex) else (Color.WHITE.lerp(pants_col, 0.65) if has_tex else pants_col)
+						mat.roughness = 0.88
+						mat.metallic = 0.0
+					else:
+						mat.albedo_color = Color.WHITE if (is_default_outfit and has_tex) else (Color.WHITE.lerp(jacket_col, 0.65) if has_tex else jacket_col)
+						mat.roughness = rough
+						mat.metallic = 0.02
 					mi.set_surface_override_material(s, mat)
 		for c in cur.get_children():
 			stack.append(c)
 
 
-func _rebuild_accessories(cfg: Dictionary) -> void:
+func _rebuild_accessories(cfg: Dictionary, char_meta: Dictionary = {}) -> void:
 	for n in _accessory_nodes:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -232,7 +244,9 @@ func _rebuild_accessories(cfg: Dictionary) -> void:
 			if face_id != "none":
 				_build_face_accessory(att, face_id)
 
-	if back_id != "none" or vest_id != "none":
+	var sig := str(char_meta.get("signature_gear", ""))
+	var gear_col: Color = char_meta.get("gear_tint", Color(0.22, 0.25, 0.22))
+	if back_id != "none" or vest_id != "none" or not sig.is_empty():
 		var chest_bone := _find_bone_name(["Chest", "UpperChest", "Spine"])
 		if not chest_bone.is_empty():
 			var att2 := _attach_to_bone(chest_bone, "TorsoCosmetics")
@@ -240,6 +254,32 @@ func _rebuild_accessories(cfg: Dictionary) -> void:
 				_build_back_accessory(att2, back_id)
 			if vest_id != "none":
 				_build_vest_accessory(att2, vest_id)
+			if not sig.is_empty():
+				_build_signature_gear(att2, sig, gear_col)
+
+	var hips_bone := _find_bone_name(["Hips"])
+	if not hips_bone.is_empty():
+		var att_hips := _attach_to_bone(hips_bone, "BeltCosmetics")
+		_add_acc_box(att_hips, Vector3(0.32, 0.055, 0.22), Vector3(0.0, 0.02, 0.0), gear_col.darkened(0.25), 0.15, 0.65)
+		_add_acc_box(att_hips, Vector3(0.07, 0.09, 0.05), Vector3(0.16, 0.01, 0.05), gear_col, 0.20, 0.72)
+		_add_acc_box(att_hips, Vector3(0.07, 0.09, 0.05), Vector3(-0.16, 0.01, 0.05), gear_col, 0.20, 0.72)
+
+
+func _build_signature_gear(att: BoneAttachment3D, sig: String, col: Color) -> void:
+	match sig:
+		"breacher_pads":
+			_add_acc_box(att, Vector3(0.08, 0.09, 0.11), Vector3(-0.21, 0.12, 0.0), col, 0.2, 0.72)
+			_add_acc_box(att, Vector3(0.08, 0.09, 0.11), Vector3(0.21, 0.12, 0.0), col, 0.2, 0.72)
+		"recon_comms":
+			_add_acc_box(att, Vector3(0.05, 0.11, 0.04), Vector3(0.12, 0.14, -0.10), col, 0.35, 0.55)
+			_add_acc_box(att, Vector3(0.015, 0.18, 0.015), Vector3(0.13, 0.26, -0.11), Color(0.14, 0.15, 0.17), 0.6, 0.35)
+		"heavy_pauldrons":
+			_add_acc_box(att, Vector3(0.10, 0.11, 0.14), Vector3(-0.22, 0.12, 0.0), col, 0.25, 0.70)
+			_add_acc_box(att, Vector3(0.10, 0.11, 0.14), Vector3(0.22, 0.12, 0.0), col, 0.25, 0.70)
+		"stealth_rig":
+			_add_acc_box(att, Vector3(0.18, 0.07, 0.05), Vector3(0.0, 0.04, 0.14), col.darkened(0.2), 0.2, 0.78)
+		"ranger_kit":
+			_add_acc_box(att, Vector3(0.07, 0.10, 0.06), Vector3(-0.15, 0.06, 0.12), col, 0.18, 0.75)
 
 
 func _find_bone_name(candidates: Array[String]) -> String:
