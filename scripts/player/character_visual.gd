@@ -245,8 +245,7 @@ func _rebuild_accessories(cfg: Dictionary, char_meta: Dictionary = {}) -> void:
 				_build_face_accessory(att, face_id)
 
 	var sig := str(char_meta.get("signature_gear", ""))
-	var gear_col: Color = char_meta.get("gear_tint", Color(0.22, 0.25, 0.22))
-	if back_id != "none" or vest_id != "none" or not sig.is_empty():
+	if back_id != "none" or vest_id != "none":
 		var chest_bone := _find_bone_name(["Chest", "UpperChest", "Spine"])
 		if not chest_bone.is_empty():
 			var att2 := _attach_to_bone(chest_bone, "TorsoCosmetics")
@@ -254,15 +253,9 @@ func _rebuild_accessories(cfg: Dictionary, char_meta: Dictionary = {}) -> void:
 				_build_back_accessory(att2, back_id)
 			if vest_id != "none":
 				_build_vest_accessory(att2, vest_id)
-			if not sig.is_empty():
-				_build_signature_gear(att2, sig, gear_col)
-
-	var hips_bone := _find_bone_name(["Hips"])
-	if not hips_bone.is_empty():
-		var att_hips := _attach_to_bone(hips_bone, "BeltCosmetics")
-		_add_acc_box(att_hips, Vector3(0.32, 0.055, 0.22), Vector3(0.0, 0.02, 0.0), gear_col.darkened(0.25), 0.15, 0.65)
-		_add_acc_box(att_hips, Vector3(0.07, 0.09, 0.05), Vector3(0.16, 0.01, 0.05), gear_col, 0.20, 0.72)
-		_add_acc_box(att_hips, Vector3(0.07, 0.09, 0.05), Vector3(-0.16, 0.01, 0.05), gear_col, 0.20, 0.72)
+	# Base tactical belts, holsters, and signature gear are modeled directly in the operator GLBs;
+	# omit raw Hip/Chest BoxMesh slabs that previously caused green rectangular waist artifacts.
+	var _unused_sig := sig
 
 
 func _build_signature_gear(att: BoneAttachment3D, sig: String, col: Color) -> void:
@@ -338,20 +331,30 @@ func _build_face_accessory(att: BoneAttachment3D, face_id: String) -> void:
 func _build_back_accessory(att: BoneAttachment3D, back_id: String) -> void:
 	match back_id:
 		"pack_assault":
-			_add_acc_box(att, Vector3(0.28, 0.38, 0.16), Vector3(0, 0.06, -0.18), Color(0.28, 0.30, 0.24), 0.1, 0.8)
-			_add_acc_box(att, Vector3(0.22, 0.14, 0.06), Vector3(0, -0.02, -0.27), Color(0.22, 0.24, 0.19), 0.1, 0.8)
+			_add_acc_box(att, Vector3(0.24, 0.34, 0.12), Vector3(0.0, 0.05, -0.20), Color(0.22, 0.25, 0.19), 0.12, 0.78)
+			_add_acc_box(att, Vector3(0.18, 0.14, 0.05), Vector3(0.0, -0.04, -0.27), Color(0.17, 0.19, 0.15), 0.12, 0.80)
+			_add_acc_box(att, Vector3(0.20, 0.05, 0.10), Vector3(0.0, 0.23, -0.20), Color(0.18, 0.20, 0.16), 0.15, 0.75)
 		"pack_comms":
-			_add_acc_box(att, Vector3(0.24, 0.32, 0.15), Vector3(0, 0.06, -0.18), Color(0.20, 0.22, 0.25), 0.4, 0.55)
-			_add_acc_box(att, Vector3(0.025, 0.36, 0.025), Vector3(0.09, 0.34, -0.20), Color(0.12, 0.12, 0.13), 0.7, 0.3)
+			_add_acc_box(att, Vector3(0.22, 0.28, 0.11), Vector3(0.0, 0.05, -0.20), Color(0.16, 0.18, 0.21), 0.35, 0.55)
+			_add_acc_box(att, Vector3(0.08, 0.18, 0.06), Vector3(-0.06, 0.08, -0.27), Color(0.12, 0.13, 0.15), 0.50, 0.45)
+			_add_acc_box(att, Vector3(0.016, 0.38, 0.016), Vector3(0.08, 0.32, -0.22), Color(0.10, 0.11, 0.12), 0.75, 0.30)
 
 
 func _build_vest_accessory(att: BoneAttachment3D, vest_id: String) -> void:
 	match vest_id:
 		"vest_plate":
-			_add_acc_box(att, Vector3(0.32, 0.30, 0.24), Vector3(0, 0.05, 0.02), Color(0.24, 0.26, 0.22), 0.15, 0.75)
-			_add_acc_box(att, Vector3(0.24, 0.10, 0.06), Vector3(0, -0.02, 0.15), Color(0.18, 0.20, 0.17), 0.1, 0.8)
+			# Front & rear ballistic plates + shoulder straps + triple mag pouches
+			_add_acc_box(att, Vector3(0.24, 0.26, 0.036), Vector3(0.0, 0.05, 0.145), Color(0.20, 0.23, 0.18), 0.16, 0.74)
+			_add_acc_box(att, Vector3(0.24, 0.26, 0.036), Vector3(0.0, 0.06, -0.125), Color(0.20, 0.23, 0.18), 0.16, 0.74)
+			_add_acc_box(att, Vector3(0.05, 0.03, 0.26), Vector3(-0.095, 0.19, 0.01), Color(0.16, 0.18, 0.15), 0.14, 0.78)
+			_add_acc_box(att, Vector3(0.05, 0.03, 0.26), Vector3(0.095, 0.19, 0.01), Color(0.16, 0.18, 0.15), 0.14, 0.78)
+			for px_off: float in [-0.072, 0.0, 0.072]:
+				_add_acc_box(att, Vector3(0.054, 0.105, 0.032), Vector3(px_off, -0.02, 0.172), Color(0.15, 0.17, 0.14), 0.12, 0.80)
 		"vest_light":
-			_add_acc_box(att, Vector3(0.28, 0.16, 0.22), Vector3(0, 0.04, 0.02), Color(0.32, 0.28, 0.22), 0.1, 0.8)
+			# Low-profile chest rig + dual mag pouches
+			_add_acc_box(att, Vector3(0.24, 0.14, 0.032), Vector3(0.0, 0.01, 0.145), Color(0.24, 0.22, 0.18), 0.14, 0.78)
+			_add_acc_box(att, Vector3(0.06, 0.09, 0.028), Vector3(-0.07, 0.00, 0.168), Color(0.19, 0.17, 0.14), 0.12, 0.82)
+			_add_acc_box(att, Vector3(0.06, 0.09, 0.028), Vector3(0.07, 0.00, 0.168), Color(0.19, 0.17, 0.14), 0.12, 0.82)
 
 
 func _setup_animation_tree() -> void:
