@@ -31,9 +31,16 @@ const MAPS := {
 		"scene": "res://scenes/maps/military_base/military_base.tscn",
 		"preview": "res://assets/textures/ui/map_previews/preview_military_base.png",
 	},
+	"arena_05": {
+		"id": "arena_05",
+		"name": "JUNGLE RUINS",
+		"description": "Dense tropical rainforest with ancient temple ruins, river crossings and abandoned research facility.",
+		"scene": "res://scenes/maps/jungle_ruins/jungle_ruins.tscn",
+		"preview": "res://assets/textures/ui/map_previews/preview_jungle_ruins.png",
+	},
 }
 
-const ORDERED_IDS := ["arena_01", "arena_02", "arena_03", "arena_04"]
+const ORDERED_IDS := ["arena_01", "arena_02", "arena_03", "arena_04", "arena_05"]
 
 
 static func is_valid_map(map_id: String) -> bool:

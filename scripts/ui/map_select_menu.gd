@@ -9,6 +9,7 @@ const CARD_MAP := {
 	"arena_02": "SnowBaseCard",
 	"arena_03": "CityArenaCard",
 	"arena_04": "MilitaryBaseCard",
+	"arena_05": "JungleRuinsCard",
 }
 
 @onready var cards_grid: GridContainer = $RootPanel/VBox/CardsGrid

@@ -37,7 +37,7 @@ func _run_all() -> void:
 
 func _test_map_registry() -> void:
 	var maps := MapRegistryScript.get_all_maps()
-	_assert(maps.size() == 4, "MapRegistry should contain 4 maps (got %d)" % maps.size())
+	_assert(maps.size() >= 4, "MapRegistry should contain at least 4 maps (got %d)" % maps.size())
 	for mid in ["arena_01", "arena_02", "arena_03", "arena_04"]:
 		_assert(MapRegistryScript.is_valid_map(mid), "MapRegistry missing %s" % mid)
 		var meta := MapRegistryScript.get_map_info(mid)

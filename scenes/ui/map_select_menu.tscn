@@ -48,7 +48,7 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 10
-columns = 2
+columns = 3
 
 [node name="DustyardCard" type="PanelContainer" parent="RootPanel/VBox/CardsGrid"]
 layout_mode = 2
@@ -189,6 +189,41 @@ autowrap_mode = 2
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 text = "SELECT MILITARY BASE"
+
+[node name="JungleRuinsCard" type="PanelContainer" parent="RootPanel/VBox/CardsGrid"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="VBox" type="VBoxContainer" parent="RootPanel/VBox/CardsGrid/JungleRuinsCard"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Preview" type="TextureRect" parent="RootPanel/VBox/CardsGrid/JungleRuinsCard/VBox"]
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="TitleLabel" type="Label" parent="RootPanel/VBox/CardsGrid/JungleRuinsCard/VBox"]
+layout_mode = 2
+mouse_filter = 2
+text = "JUNGLE RUINS (arena_05)"
+horizontal_alignment = 1
+
+[node name="DescLabel" type="Label" parent="RootPanel/VBox/CardsGrid/JungleRuinsCard/VBox"]
+layout_mode = 2
+mouse_filter = 2
+text = "Tropical rainforest with temple ruins, river & research facility."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="SelectButton" type="Button" parent="RootPanel/VBox/CardsGrid/JungleRuinsCard/VBox"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+text = "SELECT JUNGLE RUINS"
 
 [node name="FooterRow" type="HBoxContainer" parent="RootPanel/VBox"]
 layout_mode = 2
