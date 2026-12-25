@@ -11,10 +11,13 @@ signal shot_confirmed(hit_actor: bool, killed_actor: bool)
 
 const IMPACT_SFX := preload("res://assets/audio/sfx_impact.wav")
 const WeaponRegistryScript := preload("res://scripts/weapons/weapon_registry.gd")
+const WeaponSkinRegistryScript := preload("res://scripts/weapons/weapon_skin_registry.gd")
+const WeaponGripRegistryScript := preload("res://scripts/weapons/weapon_grip_registry.gd")
 const MAX_SLOTS := 3
 
 @export var weapon_loadout: Array[WeaponData] = []
 @export var infinite_reserve: bool = false
+@export var active_skin_id: String = "crimson"
 
 var _current_index: int = 0
 var _mag_ammo: Array[int] = []
@@ -335,11 +338,16 @@ func _equip_visual(index: int) -> void:
 	_active_model.position = _base_model_offset
 	_active_model.rotation_degrees = w.model_rotation_deg
 	_weapon_socket.add_child(_active_model)
+	WeaponSkinRegistryScript.apply_skin_to_model(_active_model, active_skin_id)
+
+	var parent_vis := _weapon_socket.get_parent()
+	if parent_vis != null and parent_vis.has_method("set_weapon_id"):
+		parent_vis.call("set_weapon_id", w.weapon_id)
 
 	_muzzle_flash = MeshInstance3D.new()
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.08
-	sphere.height = 0.16
+	sphere.radius = 0.075
+	sphere.height = 0.15
 	_muzzle_flash.mesh = sphere
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(1.0, 0.85, 0.3, 1.0)
@@ -347,9 +355,15 @@ func _equip_visual(index: int) -> void:
 	mat.emission = Color(1.0, 0.72, 0.2, 1.0)
 	mat.emission_energy_multiplier = 3.0
 	_muzzle_flash.material_override = mat
-	_muzzle_flash.position = Vector3(0.0, 0.04, -0.42)
+	_muzzle_flash.position = WeaponGripRegistryScript.get_muzzle_offset(w.weapon_id)
 	_muzzle_flash.visible = false
 	_weapon_socket.add_child(_muzzle_flash)
+
+
+func set_weapon_skin(skin_id: String) -> void:
+	active_skin_id = skin_id if WeaponSkinRegistryScript.is_valid_skin(skin_id) else "crimson"
+	if _active_model != null:
+		WeaponSkinRegistryScript.apply_skin_to_model(_active_model, active_skin_id)
 
 
 func _show_muzzle_flash() -> void:

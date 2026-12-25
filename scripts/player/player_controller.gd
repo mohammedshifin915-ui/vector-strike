@@ -716,6 +716,8 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, rotation_speed * delta)
 		var horiz_speed := Vector2(velocity.x, velocity.z).length()
 		visual_root.update_locomotion(delta, horiz_speed, move_speed, grounded, velocity.y, is_aiming)
+		visual_root.set_sprint_state(is_sprinting)
+		visual_root.set_reload_state(weapon_controller != null and weapon_controller.is_reloading())
 		if grounded and horiz_speed > 2.2 and is_local_controlled():
 			_step_timer -= delta
 			if _step_timer <= 0.0:

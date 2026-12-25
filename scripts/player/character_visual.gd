@@ -6,6 +6,7 @@ extends Node3D
 const COMBAT_ANIMS_PATH := "res://assets/animations/humanoid_combat_anims.res"
 const CharacterRegistryScript := preload("res://scripts/characters/character_registry.gd")
 const CosmeticRegistryScript := preload("res://scripts/characters/cosmetic_registry.gd")
+const WeaponGripRegistryScript := preload("res://scripts/weapons/weapon_grip_registry.gd")
 const UPPER_BODY_BONES := [
 	"Spine", "Chest", "UpperChest", "Neck", "Head",
 	"LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
@@ -39,6 +40,12 @@ var _bone_indices: Dictionary = {}
 var _current_model_path: String = ""
 var _current_customization: Dictionary = {}
 var _accessory_nodes: Array[Node] = []
+var _active_weapon_id: String = "assault_rifle"
+var _active_character_id: String = "op_vanguard_m"
+var _is_sprinting: bool = false
+var _is_reloading_anim: bool = false
+var _sprint_tilt: float = 0.0
+var _reload_tilt: float = 0.0
 
 
 func _ready() -> void:
@@ -74,10 +81,17 @@ func _process(delta: float) -> void:
 
 	_aim_pitch = lerpf(_aim_pitch, _target_aim_pitch, clampf(16.0 * delta, 0.0, 1.0))
 	_recoil_kick = lerpf(_recoil_kick, 0.0, clampf(18.0 * delta, 0.0, 1.0))
+	_sprint_tilt = lerpf(_sprint_tilt, 1.0 if _is_sprinting else 0.0, clampf(10.0 * delta, 0.0, 1.0))
+	_reload_tilt = lerpf(_reload_tilt, 1.0 if _is_reloading_anim else 0.0, clampf(12.0 * delta, 0.0, 1.0))
 
 	if weapon_socket != null and _hand_anchor != null and not _is_dead and is_inside_tree():
-		weapon_socket.global_position = _hand_anchor.global_position + global_transform.basis.z * _recoil_kick
-		weapon_socket.rotation = Vector3(_aim_pitch + _recoil_kick * 1.4, 0.0, 0.0)
+		var grip_off := WeaponGripRegistryScript.get_character_grip_offset(_active_character_id)
+		weapon_socket.global_position = _hand_anchor.global_position + global_transform.basis * grip_off + global_transform.basis.z * _recoil_kick
+		var wspec := WeaponGripRegistryScript.get_weapon_spec(_active_weapon_id)
+		var base_rot := Vector3(rad_to_deg(_aim_pitch + _recoil_kick * 1.4), 0.0, 0.0)
+		var sprint_rot := (wspec.get("sprint_rot_deg", Vector3.ZERO) as Vector3) * _sprint_tilt
+		var reload_rot := (wspec.get("reload_rot_deg", Vector3.ZERO) as Vector3) * _reload_tilt
+		weapon_socket.rotation_degrees = base_rot + sprint_rot + reload_rot
 
 
 func _setup_character(scene: PackedScene) -> void:
@@ -109,7 +123,7 @@ func _cache_bone_indices() -> void:
 	_bone_indices.clear()
 	if _skeleton == null:
 		return
-	for bname: String in ["Hips", "Spine", "Chest", "UpperChest", "Head", "LeftUpperArm", "RightUpperArm",
+	for bname: String in ["Hips", "Spine", "Chest", "UpperChest", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm",
 			"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]:
 		var idx := _skeleton.find_bone(bname)
 		if idx != -1:
@@ -139,6 +153,7 @@ func _setup_weapon_socket() -> void:
 func apply_customization(raw_cfg: Dictionary) -> void:
 	var cfg := CosmeticRegistryScript.sanitize_loadout(raw_cfg)
 	_current_customization = cfg
+	_active_character_id = str(cfg.get("character_id", "op_vanguard_m"))
 	var char_meta := CharacterRegistryScript.get_character(str(cfg["character_id"]))
 	var target_path := str(char_meta.get("model_path", ""))
 	if not target_path.is_empty() and target_path != _current_model_path and ResourceLoader.exists(target_path):
@@ -477,6 +492,45 @@ func _apply_posture_to_skeleton() -> void:
 		_rotate_bone_skel_axis("RightUpperArm", Vector3.RIGHT, -0.65 * hw)
 		_rotate_bone_skel_axis("LeftUpperArm", Vector3.UP, -0.45 * hw)
 		_rotate_bone_skel_axis("RightUpperArm", Vector3.UP, 0.45 * hw)
+	_align_support_hand()
+
+
+func set_weapon_id(wid: String) -> void:
+	_active_weapon_id = wid
+
+
+func set_sprint_state(sprinting: bool) -> void:
+	_is_sprinting = sprinting
+
+
+func set_reload_state(reloading: bool) -> void:
+	_is_reloading_anim = reloading
+
+
+func _align_support_hand() -> void:
+	if _skeleton == null or weapon_socket == null or _is_dead or _heal_weight > 0.1 or _sprint_tilt > 0.35 or _reload_tilt > 0.35 or _aim_blend < 0.05:
+		return
+	var wspec := WeaponGripRegistryScript.get_weapon_spec(_active_weapon_id)
+	if not bool(wspec.get("two_handed", true)):
+		return
+	if not _bone_indices.has("LeftUpperArm") or not _bone_indices.has("LeftHand"):
+		return
+	var support_world := weapon_socket.to_global(wspec.get("support_offset", Vector3(0.0, 0.02, -0.30)) as Vector3)
+	var hand_idx: int = _bone_indices["LeftHand"]
+	var upper_idx: int = _bone_indices["LeftUpperArm"]
+	var hand_world := _skeleton.to_global(_skeleton.get_bone_global_pose(hand_idx).origin)
+	var upper_world := _skeleton.to_global(_skeleton.get_bone_global_pose(upper_idx).origin)
+	var cur_dir := (hand_world - upper_world).normalized()
+	var tgt_dir := (support_world - upper_world).normalized()
+	if cur_dir.length_squared() < 0.01 or tgt_dir.length_squared() < 0.01:
+		return
+	var dot_val := clampf(cur_dir.dot(tgt_dir), -1.0, 1.0)
+	var ang := acos(dot_val) * _aim_blend * (1.0 - maxf(_sprint_tilt, _reload_tilt)) * 0.78
+	if ang > 0.02 and ang < 1.25:
+		var world_axis := cur_dir.cross(tgt_dir)
+		if world_axis.length_squared() > 0.0001:
+			var skel_axis := (_skeleton.global_transform.basis.inverse() * world_axis.normalized()).normalized()
+			_rotate_bone_skel_axis("LeftUpperArm", skel_axis, ang)
 
 
 func _rotate_bone_skel_axis(bname: String, skel_axis: Vector3, angle: float) -> void:
