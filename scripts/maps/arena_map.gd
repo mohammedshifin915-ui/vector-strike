@@ -10,6 +10,7 @@ const LootManagerScript := preload("res://scripts/loot/loot_manager.gd")
 const WeaponRegistryScript := preload("res://scripts/weapons/weapon_registry.gd")
 const CharacterRegistryScript := preload("res://scripts/characters/character_registry.gd")
 const CosmeticRegistryScript := preload("res://scripts/characters/cosmetic_registry.gd")
+const MapCollisionRepairScript := preload("res://scripts/maps/map_collision_repair.gd")
 
 @export var map_id: String = "arena_01"
 @export var map_display_name: String = "DUSTYARD"
@@ -28,6 +29,7 @@ var loot_manager: LootManager
 
 func _ready() -> void:
 	InputManager.reset_inputs()
+	MapCollisionRepairScript.apply_to_map(self)
 	_collect_spawn_points()
 	_ensure_match_manager()
 	_ensure_loot_manager()
@@ -194,7 +196,8 @@ func rpc_spawn_player(peer_id: int, pos: Vector3, yaw: float, team_id: int = 0, 
 	var resolved_cust := cust if not cust.is_empty() else (NetworkManager.room_players.get(peer_id, {}).get("customization", {}) as Dictionary)
 	if not resolved_cust.is_empty():
 		player.apply_customization(resolved_cust)
-	var pname := str(NetworkManager.room_players.get(peer_id, {}).get("name", "Pilot %d" % peer_id))
+	var pname := PlayerManager.sanitize_display_name(str(NetworkManager.room_players.get(peer_id, {}).get("name", "Pilot %d" % peer_id)))
+	player.set_display_name(pname)
 	_register_actor_for_match(player, pname)
 
 
@@ -268,7 +271,9 @@ func _spawn_offline_bots() -> void:
 			var w := WeaponRegistryScript.get_weapon(wid)
 			if w != null:
 				bot.weapon_controller.apply_synced_inventory([{"weapon_id": w.weapon_id, "mag_ammo": w.magazine_size, "reserve_ammo": w.starting_reserve}], 0)
-		_register_actor_for_match(bot, "Bot #%d" % (i + 1))
+		var bname := "Bot #%d" % (i + 1)
+		bot.set_display_name(bname)
+		_register_actor_for_match(bot, bname)
 		avoid.append(bot.global_position)
 
 
@@ -325,7 +330,9 @@ func spawn_player(peer_id: int, team_id: int = 0) -> PlayerController:
 	player.set_team(team_id)
 	player.apply_spawn_orientation(spawn_xform.basis.get_euler().y)
 	player.apply_customization(PlayerManager.get_character_loadout())
-	_register_actor_for_match(player, "You")
+	var local_name := PlayerManager.get_display_name()
+	player.set_display_name(local_name)
+	_register_actor_for_match(player, local_name)
 	return player
 
 

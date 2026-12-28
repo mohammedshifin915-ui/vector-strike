@@ -129,3 +129,23 @@ func _build_visuals() -> void:
 	smat.emission_energy_multiplier = 0.85
 	stripe.material_override = smat
 	_visual_root.add_child(stripe)
+
+	var has_medkit := false
+	for item: Dictionary in items:
+		if str(item.get("item_type", "weapon")) == "medkit" and not bool(item.get("claimed", false)):
+			has_medkit = true
+			break
+	if has_medkit:
+		var mmat := StandardMaterial3D.new()
+		mmat.albedo_color = Color(0.22, 0.92, 0.45)
+		mmat.emission_enabled = true
+		mmat.emission = Color(0.20, 0.88, 0.42)
+		mmat.emission_energy_multiplier = 0.9
+		for sz: Vector3 in [Vector3(0.22, 0.04, 0.07), Vector3(0.07, 0.04, 0.22)]:
+			var bar := MeshInstance3D.new()
+			var bmesh := BoxMesh.new()
+			bmesh.size = sz
+			bar.mesh = bmesh
+			bar.position = Vector3(0.0, 0.19, 0.0)
+			bar.material_override = mmat
+			_visual_root.add_child(bar)

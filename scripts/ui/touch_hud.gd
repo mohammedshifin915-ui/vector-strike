@@ -76,9 +76,9 @@ var _damage_flash_timer: float = 0.0
 var _kill_feed_timer: float = 0.0
 var _match_elapsed: float = 0.0
 var _score: int = 0
-var _target_health: float = 100.0
-var _max_health: float = 100.0
-var _display_health: float = 100.0
+var _target_health: float = 200.0
+var _max_health: float = 200.0
+var _display_health: float = 200.0
 var _hp_fill_style: StyleBoxFlat
 var _weapon_switch_flash: float = 0.0
 
@@ -624,8 +624,8 @@ func _populate_scoreboard(entries: Array) -> void:
 			elif tid == 2:
 				team_prefix = "[RED]  "
 				lbl.modulate = Color(1.0, 0.52, 0.48, 1.0)
-		var pname := (team_prefix + str(e.get("name", "Pilot"))).substr(0, 20)
-		lbl.text = "%-20s  %2d  %2d   %4d" % [pname, int(e.get("kills", 0)), int(e.get("deaths", 0)), int(e.get("score", 0))]
+		var pname := (team_prefix + str(e.get("name", "Pilot"))).substr(0, 24)
+		lbl.text = "%-24s  %2d  %2d   %4d" % [pname, int(e.get("kills", 0)), int(e.get("deaths", 0)), int(e.get("score", 0))]
 		scoreboard_list.add_child(lbl)
 		shown += 1
 
@@ -938,21 +938,29 @@ func _refresh_loot_panel() -> void:
 		_loot_panel.visible = false
 		return
 	for item: Dictionary in avail:
-		var wid := str(item.get("weapon_id", ""))
-		var wname := str(item.get("display_name", wid))
-		var mag := int(item.get("mag_ammo", 0))
-		var res := int(item.get("reserve_ammo", 0))
 		var idx := int(item.get("index", 0))
-		var action_tag := "EQUIP"
-		if _bound_player.weapon_controller != null:
-			if _bound_player.weapon_controller.find_weapon_slot(wid) >= 0:
-				action_tag = "+AMMO"
-			elif _bound_player.weapon_controller.weapon_loadout.size() >= WeaponController.MAX_SLOTS:
-				action_tag = "SWAP"
+		var item_type := str(item.get("item_type", "weapon"))
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(0, 38)
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.text = "%s (%d+%d)  [%s]" % [wname, mag, res, action_tag]
+		if item_type == "medkit":
+			var cnt := maxi(1, int(item.get("count", 1)))
+			var max_mk := int(ConfigManager.get_value("gameplay", "medkit_max_count", 4))
+			var is_full := _bound_player.medkit_count >= max_mk
+			btn.text = "MEDKIT x%d  [%s]" % [cnt, "FULL" if is_full else "TAKE"]
+			btn.disabled = is_full
+		else:
+			var wid := str(item.get("weapon_id", ""))
+			var wname := str(item.get("display_name", wid))
+			var mag := int(item.get("mag_ammo", 0))
+			var res := int(item.get("reserve_ammo", 0))
+			var action_tag := "EQUIP"
+			if _bound_player.weapon_controller != null:
+				if _bound_player.weapon_controller.find_weapon_slot(wid) >= 0:
+					action_tag = "+AMMO"
+				elif _bound_player.weapon_controller.weapon_loadout.size() >= WeaponController.MAX_SLOTS:
+					action_tag = "SWAP"
+			btn.text = "%s (%d+%d)  [%s]" % [wname, mag, res, action_tag]
 		btn.pressed.connect(_on_loot_item_pressed.bind(_active_loot.loot_id, idx))
 		_loot_list.add_child(btn)
 	_loot_panel.visible = true

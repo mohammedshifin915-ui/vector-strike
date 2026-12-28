@@ -5,6 +5,7 @@ extends Control
 const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const MatchmakingServiceScript := preload("res://scripts/matchmaking/matchmaking_service.gd")
 const MapRegistryScript := preload("res://scripts/maps/map_registry.gd")
+const LanDiscoveryScript := preload("res://scripts/networking/lan_discovery.gd")
 
 @onready var status_label: Label = $RootPanel/VBox/StatusLabel
 @onready var room_id_label: Label = $RootPanel/VBox/RoomBannerRow/RoomInfoLabel
@@ -23,6 +24,9 @@ const MapRegistryScript := preload("res://scripts/maps/map_registry.gd")
 @onready var join_button: Button = $RootPanel/VBox/JoinRow/JoinButton
 @onready var find_join_button: Button = $RootPanel/VBox/JoinRow/FindJoinButton
 @onready var player_list: ItemList = $RootPanel/VBox/PlayerList
+@onready var refresh_lan_button: Button = get_node_or_null("RootPanel/VBox/LanBrowserHeader/RefreshLanButton")
+@onready var join_lan_button: Button = get_node_or_null("RootPanel/VBox/LanBrowserHeader/JoinLanButton")
+@onready var lan_rooms_list: ItemList = get_node_or_null("RootPanel/VBox/LanRoomsList")
 @onready var refresh_rooms_button: Button = $RootPanel/VBox/BrowserHeader/RefreshRoomsButton
 @onready var join_selected_button: Button = $RootPanel/VBox/BrowserHeader/JoinSelectedButton
 @onready var online_rooms_list: ItemList = $RootPanel/VBox/OnlineRoomsList
@@ -33,6 +37,8 @@ const MapRegistryScript := preload("res://scripts/maps/map_registry.gd")
 var _is_ready: bool = false
 var _matchmaking: Node
 var _discovered_rooms: Array = []
+var _lan_discovery: Node
+var _lan_rooms: Array = []
 
 
 func _ready() -> void:
@@ -43,6 +49,18 @@ func _ready() -> void:
 	_matchmaking.room_lookup_succeeded.connect(_on_room_lookup_succeeded)
 	_matchmaking.room_lookup_failed.connect(_on_room_lookup_failed)
 	_matchmaking.rooms_listed.connect(_on_rooms_listed)
+
+	_lan_discovery = LanDiscoveryScript.new()
+	_lan_discovery.name = "LanDiscovery"
+	add_child(_lan_discovery)
+	_lan_discovery.lan_rooms_updated.connect(_on_lan_rooms_updated)
+	var listen_err: int = _lan_discovery.call("start_listening")
+	if listen_err != OK and lan_rooms_list != null:
+		lan_rooms_list.clear()
+		lan_rooms_list.add_item("LAN auto-discovery port busy; use Refresh or manual IP.")
+	elif lan_rooms_list != null:
+		lan_rooms_list.clear()
+		lan_rooms_list.add_item("Scanning local network for LAN rooms...")
 
 	if capacity_option != null:
 		capacity_option.clear()
@@ -90,6 +108,7 @@ func _ready() -> void:
 		player_name_input.text_changed.connect(_on_player_name_changed)
 
 	if create_button != null:
+		create_button.text = "CREATE LAN ROOM"
 		create_button.pressed.connect(_on_create_pressed)
 	if join_button != null:
 		join_button.pressed.connect(_on_join_pressed)
@@ -101,6 +120,13 @@ func _ready() -> void:
 		join_selected_button.pressed.connect(_on_join_selected_pressed)
 	if online_rooms_list != null:
 		online_rooms_list.item_selected.connect(_on_online_room_selected)
+	if refresh_lan_button != null:
+		refresh_lan_button.pressed.connect(_on_refresh_lan_pressed)
+	if join_lan_button != null:
+		join_lan_button.pressed.connect(_on_join_lan_pressed)
+	if lan_rooms_list != null:
+		lan_rooms_list.item_selected.connect(_on_lan_room_selected)
+		lan_rooms_list.item_activated.connect(_on_lan_room_activated)
 	if copy_room_id_button != null:
 		copy_room_id_button.pressed.connect(_on_copy_room_id_pressed)
 	if ready_button != null:
@@ -121,6 +147,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _lan_discovery != null:
+		_lan_discovery.stop_listening()
 	if NetworkManager.connection_state_changed.is_connected(_on_connection_state_changed):
 		NetworkManager.connection_state_changed.disconnect(_on_connection_state_changed)
 	if NetworkManager.room_updated.is_connected(_on_room_updated):
@@ -130,20 +158,14 @@ func _exit_tree() -> void:
 
 
 func _on_player_name_changed(new_text: String) -> void:
-	var clean := new_text.strip_edges().substr(0, 24)
-	if clean.is_empty():
-		clean = "Guest Pilot"
-	PlayerManager.set_local_profile({"display_name": clean})
+	PlayerManager.set_display_name(new_text, true)
 
 
 func _sync_local_name_before_connect() -> void:
 	if player_name_input == null:
 		return
-	var clean := player_name_input.text.strip_edges().substr(0, 24)
-	if clean.is_empty():
-		clean = "Guest Pilot"
-		player_name_input.text = clean
-	PlayerManager.set_local_profile({"display_name": clean})
+	var saved := PlayerManager.set_display_name(player_name_input.text, true)
+	player_name_input.text = saved
 
 
 func _parse_port_input() -> int:
@@ -258,6 +280,87 @@ func _on_find_join_pressed() -> void:
 		status_label.text = "Status: Looking up Room ID '%s'..." % code
 		status_label.modulate = Color.WHITE
 	_matchmaking.call("lookup_room_by_id", code)
+
+
+func _on_refresh_lan_pressed() -> void:
+	if _lan_discovery != null:
+		_lan_discovery.refresh_rooms()
+	if status_label != null:
+		status_label.text = "Status: Scanning local network for LAN rooms..."
+		status_label.modulate = Color.WHITE
+
+
+func _on_lan_room_selected(index: int) -> void:
+	if join_lan_button != null:
+		join_lan_button.disabled = index < 0 or index >= _lan_rooms.size()
+
+
+func _on_lan_room_activated(index: int) -> void:
+	if index >= 0 and index < _lan_rooms.size():
+		_join_lan_room(_lan_rooms[index] as Dictionary)
+
+
+func _on_join_lan_pressed() -> void:
+	if lan_rooms_list == null:
+		return
+	var selected := lan_rooms_list.get_selected_items()
+	if selected.is_empty():
+		return
+	var idx := selected[0]
+	if idx < 0 or idx >= _lan_rooms.size():
+		return
+	_join_lan_room(_lan_rooms[idx] as Dictionary)
+
+
+func _join_lan_room(room: Dictionary) -> void:
+	_sync_local_name_before_connect()
+	var host := str(room.get("host_ip", "")).strip_edges()
+	var port := int(room.get("port", NetworkProtocol.DEFAULT_PORT))
+	var rid := str(room.get("room_id", "")).strip_edges()
+	var cur_p := int(room.get("current_players", 0))
+	var max_p := int(room.get("max_players", 2))
+	if host.is_empty() or port < 1 or port > 65535:
+		_show_validation_error("Invalid LAN room address.")
+		return
+	if cur_p >= max_p:
+		_show_validation_error("LAN room '%s' is full (%d/%d)." % [str(room.get("server_name", rid)), cur_p, max_p])
+		return
+	if bool(room.get("in_match", false)):
+		_show_validation_error("LAN room '%s' is already in a match." % str(room.get("server_name", rid)))
+		return
+	if host_ip_input != null:
+		host_ip_input.text = host
+	if port_input != null:
+		port_input.text = str(port)
+	if room_code_input != null:
+		room_code_input.text = rid
+	_is_ready = false
+	NetworkManager.join_room(host, port, rid)
+
+
+func _on_lan_rooms_updated(rooms: Array) -> void:
+	_lan_rooms = rooms
+	if lan_rooms_list != null:
+		lan_rooms_list.clear()
+		if rooms.is_empty():
+			lan_rooms_list.add_item("No LAN rooms found. Tap CREATE LAN ROOM or REFRESH LAN.")
+		else:
+			for r: Variant in rooms:
+				if r is Dictionary:
+					var d := r as Dictionary
+					var gm_str := "TDM" if int(d.get("game_mode", 1)) == NetworkProtocol.GameMode.TEAM_DEATHMATCH else "FFA"
+					var st_str := "IN MATCH" if bool(d.get("in_match", false)) else ("FULL" if int(d.get("current_players", 1)) >= int(d.get("max_players", 4)) else "OPEN")
+					lan_rooms_list.add_item("[%s] %s | %s (%s) | %d/%d | %s" % [
+						str(d.get("room_id", "VS-LAN")),
+						str(d.get("server_name", "VECTOR STRIKE LAN")),
+						str(d.get("map_name", "DUSTYARD")),
+						gm_str,
+						int(d.get("current_players", 1)),
+						int(d.get("max_players", 4)),
+						st_str,
+					])
+	if join_lan_button != null:
+		join_lan_button.disabled = true
 
 
 func _on_refresh_rooms_pressed() -> void:
@@ -471,7 +574,7 @@ func _refresh_ui() -> void:
 		elif in_room:
 			guide_label.text = "Connected! Map: %s (%s) — Tap READY and wait for the host to start." % [map_name, mode_str]
 		else:
-			guide_label.text = "To join on LAN, enter the Host phone's LAN IP, Port 7777, and Room ID."
+			guide_label.text = "Select an AVAILABLE LAN ROOM above and tap JOIN LAN, or enter the Host phone's LAN IP manually."
 
 	if player_list != null:
 		player_list.clear()

@@ -9,6 +9,8 @@ signal gunfire_detected(shooter_peer_id: int, world_pos: Vector3, team_id: int)
 
 const CharacterRegistryScript := preload("res://scripts/characters/character_registry.gd")
 const CosmeticRegistryScript := preload("res://scripts/characters/cosmetic_registry.gd")
+const DEFAULT_DISPLAY_NAME := "Guest Pilot"
+const MAX_NAME_LENGTH := 16
 
 var local_profile: Dictionary = {
 	"player_id": "",
@@ -32,6 +34,42 @@ var _active_players: Dictionary = {} # peer_id (int) -> Node
 
 func _ready() -> void:
 	load_character_loadout()
+	load_display_name()
+
+
+static func sanitize_display_name(raw_name: String) -> String:
+	var buf := ""
+	for i in range(raw_name.length()):
+		var code := raw_name.unicode_at(i)
+		if code >= 32 and code != 127:
+			buf += raw_name[i]
+	var clean := buf.strip_edges()
+	while clean.contains("  "):
+		clean = clean.replace("  ", " ")
+	clean = clean.substr(0, MAX_NAME_LENGTH).strip_edges()
+	if clean.is_empty():
+		return DEFAULT_DISPLAY_NAME
+	return clean
+
+
+func load_display_name() -> String:
+	var saved := str(ConfigManager.get_value("player", "display_name", DEFAULT_DISPLAY_NAME))
+	var clean := sanitize_display_name(saved)
+	local_profile["display_name"] = clean
+	return clean
+
+
+func get_display_name() -> String:
+	return sanitize_display_name(str(local_profile.get("display_name", DEFAULT_DISPLAY_NAME)))
+
+
+func set_display_name(raw_name: String, persist: bool = true) -> String:
+	var clean := sanitize_display_name(raw_name)
+	local_profile["display_name"] = clean
+	if persist:
+		ConfigManager.set_value("player", "display_name", clean)
+	local_profile_updated.emit(local_profile)
+	return clean
 
 
 func load_character_loadout() -> Dictionary:

@@ -137,7 +137,30 @@ layout_mode = 2
 text = "JOIN BY ID"
 
 [node name="PlayerList" type="ItemList" parent="RootPanel/VBox"]
-custom_minimum_size = Vector2(0, 85)
+custom_minimum_size = Vector2(0, 75)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="LanBrowserHeader" type="HBoxContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LanBrowserLabel" type="Label" parent="RootPanel/VBox/LanBrowserHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "AVAILABLE LAN ROOMS"
+
+[node name="RefreshLanButton" type="Button" parent="RootPanel/VBox/LanBrowserHeader"]
+layout_mode = 2
+text = "REFRESH LAN"
+
+[node name="JoinLanButton" type="Button" parent="RootPanel/VBox/LanBrowserHeader"]
+layout_mode = 2
+disabled = true
+text = "JOIN LAN"
+
+[node name="LanRoomsList" type="ItemList" parent="RootPanel/VBox"]
+custom_minimum_size = Vector2(0, 80)
 layout_mode = 2
 size_flags_vertical = 3
 

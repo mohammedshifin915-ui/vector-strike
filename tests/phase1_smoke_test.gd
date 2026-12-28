@@ -108,7 +108,7 @@ func _ready() -> void:
 						errors.append("%s missing HealthComponent." % scene_path)
 					elif scene_path.ends_with("player.tscn"):
 						hp.take_damage(35.0, 99)
-						if not is_equal_approx(hp.current_health, 65.0):
+						if not is_equal_approx(hp.current_health, 165.0):
 							errors.append("HealthComponent damage calculation failed.")
 					remove_child(inst)
 				elif scene_path.ends_with("dustyard.tscn"):

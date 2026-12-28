@@ -58,24 +58,24 @@ func _ready() -> void:
 		if get_tree().paused or hud.pause_overlay.visible:
 			errors.append("RESUME did not unfreeze tree and hide PauseOverlay.")
 
-		# Health, Death & Respawn test
+		# Health, Death & Respawn test (200 HP)
 		player.health_component.take_damage(25.0, 100)
-		if not is_equal_approx(player.health_component.current_health, 75.0):
-			errors.append("Player health did not decrease to 75.")
-		player.health_component.take_damage(75.0, 100)
+		if not is_equal_approx(player.health_component.current_health, 175.0):
+			errors.append("Player health did not decrease to 175.")
+		player.health_component.take_damage(175.0, 100)
 		if not player.health_component.is_dead or not hud.death_overlay.visible:
 			errors.append("Death did not trigger at 0 HP or DeathOverlay hidden.")
 
-		# Trigger respawn directly and verify 100 HP, visibility, protection, and valid SpawnPoint
+		# Trigger respawn directly and verify 200 HP, visibility, protection, and valid SpawnPoint
 		player._respawn()
-		if player.health_component.is_dead or not is_equal_approx(player.health_component.current_health, 100.0):
-			errors.append("Respawn did not restore 100 HP and alive state.")
+		if player.health_component.is_dead or not is_equal_approx(player.health_component.current_health, 200.0):
+			errors.append("Respawn did not restore 200 HP and alive state.")
 		if not player.visual_root.visible or hud.death_overlay.visible:
 			errors.append("Respawn left visual hidden or DeathOverlay visible.")
 		if not player.health_component.is_protected():
 			errors.append("Respawn protection timer was not activated.")
 		player.health_component.take_damage(20.0, 100)
-		if not is_equal_approx(player.health_component.current_health, 100.0):
+		if not is_equal_approx(player.health_component.current_health, 200.0):
 			errors.append("Respawn protection failed to block immediate damage.")
 
 	# MainMenu scene load check

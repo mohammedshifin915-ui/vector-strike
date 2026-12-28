@@ -29,6 +29,13 @@ func spawn_death_loot(victim: PlayerController) -> LootDrop:
 	_death_drop_guard[victim.peer_id] = true
 
 	var raw_items := victim.weapon_controller.export_loadout_state()
+	if victim.medkit_count > 0:
+		raw_items.append({
+			"item_type": "medkit",
+			"display_name": "MEDKIT",
+			"count": victim.medkit_count,
+			"claimed": false,
+		})
 	if raw_items.is_empty():
 		return null
 
@@ -86,21 +93,35 @@ func _server_process_pickup(player: PlayerController, loot_id: int, item_index: 
 	if bool(drop.items[item_index].get("claimed", false)):
 		return false
 
-	# Mark claimed before mutating inventory to prevent duplicate pickup
-	drop.items[item_index]["claimed"] = true
-	var wid := str(drop.items[item_index].get("weapon_id", ""))
-	var mag := int(drop.items[item_index].get("mag_ammo", 0))
-	var res := int(drop.items[item_index].get("reserve_ammo", 0))
-	player.weapon_controller.apply_loot_item(wid, mag, res)
+	var item_type := str(drop.items[item_index].get("item_type", "weapon"))
+	if item_type == "medkit":
+		var max_mk := int(ConfigManager.get_value("gameplay", "medkit_max_count", 4))
+		if player.medkit_count >= max_mk:
+			return false
+		# Mark claimed before mutating inventory to prevent duplicate pickup
+		drop.items[item_index]["claimed"] = true
+		var drop_cnt := maxi(1, int(drop.items[item_index].get("count", 1)))
+		player.add_medkits(drop_cnt)
+		if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+			if player.peer_id != 1:
+				player.client_sync_medkits.rpc_id(player.peer_id, player.medkit_count)
+			client_claim_loot_item.rpc(loot_id, item_index)
+	else:
+		# Mark claimed before mutating inventory to prevent duplicate pickup
+		drop.items[item_index]["claimed"] = true
+		var wid := str(drop.items[item_index].get("weapon_id", ""))
+		var mag := int(drop.items[item_index].get("mag_ammo", 0))
+		var res := int(drop.items[item_index].get("reserve_ammo", 0))
+		player.weapon_controller.apply_loot_item(wid, mag, res)
 
-	if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
-		var inv := player.weapon_controller.export_loadout_state()
-		var slot := player.weapon_controller.get_current_slot()
-		if player.peer_id == 1:
-			player.weapon_controller.apply_synced_inventory(inv, slot)
-		else:
-			player.client_sync_weapon_inventory.rpc_id(player.peer_id, inv, slot)
-		client_claim_loot_item.rpc(loot_id, item_index)
+		if multiplayer.has_multiplayer_peer() and multiplayer.is_server():
+			var inv := player.weapon_controller.export_loadout_state()
+			var slot := player.weapon_controller.get_current_slot()
+			if player.peer_id == 1:
+				player.weapon_controller.apply_synced_inventory(inv, slot)
+			else:
+				player.client_sync_weapon_inventory.rpc_id(player.peer_id, inv, slot)
+			client_claim_loot_item.rpc(loot_id, item_index)
 
 	if not drop.has_available_items():
 		_remove_drop(loot_id)

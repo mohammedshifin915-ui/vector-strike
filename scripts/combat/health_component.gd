@@ -7,11 +7,11 @@ signal damaged(amount: float, attacker_peer_id: int)
 signal died(victim_peer_id: int, attacker_peer_id: int)
 signal respawned
 
-@export var max_health: float = 100.0
+@export var max_health: float = 200.0
 @export var respawn_delay: float = 3.0
 @export var respawn_protection_time: float = 2.5
 
-var current_health: float = 100.0
+var current_health: float = 200.0
 var is_dead: bool = false
 var owner_peer_id: int = 1
 var _protection_timer: float = 0.0

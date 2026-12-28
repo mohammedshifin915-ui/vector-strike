@@ -49,7 +49,7 @@ func _test_medkit_system_and_hud() -> void:
 	# 2. Take damage -> start medkit consumes 1 and shows healing overlay
 	player.health_component._protection_timer = 0.0
 	player.health_component.take_damage(60.0, 99)
-	_assert(is_equal_approx(player.health_component.current_health, 40.0), "Player took 60 damage (HP=40)")
+	_assert(is_equal_approx(player.health_component.current_health, 140.0), "Player took 60 damage (HP=140)")
 	_assert(player.start_medkit(), "start_medkit() succeeds when injured")
 	_assert(player.is_healing, "is_healing is true")
 	_assert(player.medkit_count == start_count - 1, "Medkit count decremented on start")
@@ -63,7 +63,7 @@ func _test_medkit_system_and_hud() -> void:
 	player._heal_timer = 0.0
 	player._complete_medkit()
 	_assert(not player.is_healing, "is_healing cleared on completion")
-	_assert(player.health_component.current_health > 40.0, "Health restored after medkit completes")
+	_assert(player.health_component.current_health > 140.0, "Health restored after medkit completes")
 	_assert(not hud.healing_overlay.visible, "Healing overlay hidden after completion")
 
 	# 5. Taking damage cancels active healing

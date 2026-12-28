@@ -81,6 +81,8 @@ var _heal_duration: float = 3.5
 var _heal_amount: float = 75.0
 var _step_timer: float = 0.0
 var _team_marker: MeshInstance3D = null
+var _name_tag: Label3D = null
+var player_display_name: String = ""
 var _last_attacker_peer_id: int = 0
 
 
@@ -109,6 +111,7 @@ func _ready() -> void:
 
 	set_team(team_id)
 	PlayerManager.register_player(peer_id, self)
+	_refresh_all_player_name_tags()
 
 
 func _exit_tree() -> void:
@@ -300,28 +303,91 @@ func set_team(tid: int) -> void:
 	if GameStateManager.is_dedicated_server or is_local_controlled():
 		if _team_marker != null:
 			_team_marker.visible = false
-		return
-	if tid <= 0:
+	elif tid <= 0:
 		if _team_marker != null:
 			_team_marker.visible = false
+	else:
+		if _team_marker == null:
+			_team_marker = MeshInstance3D.new()
+			_team_marker.name = "TeamMarker"
+			var sm := SphereMesh.new()
+			sm.radius = 0.14
+			sm.height = 0.28
+			sm.radial_segments = 8
+			sm.rings = 4
+			_team_marker.mesh = sm
+			_team_marker.position = Vector3(0.0, 2.15, 0.0)
+			_team_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(_team_marker)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(0.22, 0.62, 1.0, 1.0) if tid == 1 else Color(1.0, 0.26, 0.22, 1.0)
+		_team_marker.material_override = mat
+		_team_marker.visible = true
+	_refresh_all_player_name_tags()
+
+
+func set_display_name(pname: String) -> void:
+	player_display_name = PlayerManager.sanitize_display_name(pname)
+	if _name_tag != null:
+		_name_tag.text = player_display_name
+	refresh_name_tag_visibility()
+
+
+func refresh_name_tag_visibility() -> void:
+	if GameStateManager.is_dedicated_server:
+		if _name_tag != null:
+			_name_tag.visible = false
 		return
-	if _team_marker == null:
-		_team_marker = MeshInstance3D.new()
-		_team_marker.name = "TeamMarker"
-		var sm := SphereMesh.new()
-		sm.radius = 0.14
-		sm.height = 0.28
-		sm.radial_segments = 8
-		sm.rings = 4
-		_team_marker.mesh = sm
-		_team_marker.position = Vector3(0.0, 2.15, 0.0)
-		_team_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_team_marker)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.22, 0.62, 1.0, 1.0) if tid == 1 else Color(1.0, 0.26, 0.22, 1.0)
-	_team_marker.material_override = mat
-	_team_marker.visible = true
+	var is_tdm := _is_tdm_mode()
+	var local_player := PlayerManager.get_local_player() as PlayerController
+	var local_team := local_player.team_id if local_player != null else 0
+	var show_tag := (
+		is_tdm
+		and not is_local_controlled()
+		and team_id > 0
+		and local_player != null
+		and local_player != self
+		and local_team == team_id
+		and not player_display_name.is_empty()
+		and (health_component == null or not health_component.is_dead)
+	)
+	if not show_tag:
+		if _name_tag != null:
+			_name_tag.visible = false
+		return
+	if _name_tag == null:
+		_name_tag = Label3D.new()
+		_name_tag.name = "NameTag"
+		_name_tag.position = Vector3(0.0, 2.38, 0.0)
+		_name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_name_tag.no_depth_test = false
+		_name_tag.fixed_size = false
+		_name_tag.pixel_size = 0.0065
+		_name_tag.font_size = 36
+		_name_tag.outline_size = 10
+		_name_tag.modulate = Color(0.62, 0.88, 1.0, 0.96)
+		_name_tag.outline_modulate = Color(0.04, 0.07, 0.12, 0.95)
+		add_child(_name_tag)
+	_name_tag.text = player_display_name
+	_name_tag.visible = true
+
+
+func _is_tdm_mode() -> bool:
+	var tree := get_tree()
+	if tree != null and tree.current_scene != null:
+		var mm := tree.current_scene.get_node_or_null("MatchManager")
+		if mm != null and mm.get("game_mode") != null:
+			return int(mm.get("game_mode")) == NetworkProtocol.GameMode.TEAM_DEATHMATCH
+	if NetworkManager.is_online_match():
+		return int(NetworkManager.room_info.get("game_mode", NetworkProtocol.GameMode.DEATHMATCH)) == NetworkProtocol.GameMode.TEAM_DEATHMATCH
+	return int(GameStateManager.match_settings.get("game_mode", NetworkProtocol.GameMode.DEATHMATCH)) == NetworkProtocol.GameMode.TEAM_DEATHMATCH
+
+
+func _refresh_all_player_name_tags() -> void:
+	for p: Node in PlayerManager.get_all_players():
+		if p is PlayerController and is_instance_valid(p):
+			(p as PlayerController).refresh_name_tag_visibility()
 
 
 func _is_valid_enemy_actor(node: Variant) -> bool:
@@ -608,10 +674,11 @@ func client_sync_health(new_health: float, dead_state: bool, attacker_id: int) -
 	if health_component == null:
 		return
 	var prev_hp := health_component.current_health
-	health_component.current_health = new_health
-	health_component.health_changed.emit(new_health, health_component.max_health)
-	if new_health < prev_hp and not dead_state and not multiplayer.is_server():
-		health_component.damaged.emit(prev_hp - new_health, attacker_id)
+	var clamped_hp := clampf(new_health, 0.0, health_component.max_health)
+	health_component.current_health = clamped_hp
+	health_component.health_changed.emit(clamped_hp, health_component.max_health)
+	if clamped_hp < prev_hp and not dead_state and not multiplayer.is_server():
+		health_component.damaged.emit(prev_hp - clamped_hp, attacker_id)
 	if dead_state and not health_component.is_dead:
 		health_component.is_dead = true
 		health_component.died.emit(peer_id, attacker_id)
@@ -633,6 +700,7 @@ func client_sync_respawn(pos: Vector3, yaw: float) -> void:
 	medkit_count = clampi(int(ConfigManager.get_value("gameplay", "medkit_starting_count", 2)), 0, int(ConfigManager.get_value("gameplay", "medkit_max_count", 4)))
 	medkit_count_changed.emit(medkit_count)
 	request_posture(Posture.STANDING, true)
+	refresh_name_tag_visibility()
 
 
 func get_sync_state() -> Dictionary:
@@ -642,7 +710,7 @@ func get_sync_state() -> Dictionary:
 		"velocity": velocity,
 		"yaw": visual_root.rotation.y if visual_root != null else rotation.y,
 		"on_floor": is_on_floor(),
-		"health": health_component.current_health if health_component != null else 100.0,
+		"health": health_component.current_health if health_component != null else 200.0,
 		"posture": current_posture,
 	}
 
@@ -798,6 +866,24 @@ func _respawn() -> void:
 		client_sync_respawn(pos, yaw)
 	if _is_authoritative():
 		MatchReplayManager.record_respawn_event(peer_id, pos)
+
+
+func add_medkits(amount: int) -> int:
+	if amount <= 0:
+		return 0
+	var max_mk := int(ConfigManager.get_value("gameplay", "medkit_max_count", 4))
+	var prev := medkit_count
+	medkit_count = clampi(medkit_count + amount, 0, max_mk)
+	if medkit_count != prev:
+		medkit_count_changed.emit(medkit_count)
+	return medkit_count - prev
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_sync_medkits(new_count: int) -> void:
+	var max_mk := int(ConfigManager.get_value("gameplay", "medkit_max_count", 4))
+	medkit_count = clampi(new_count, 0, max_mk)
+	medkit_count_changed.emit(medkit_count)
 
 
 func can_start_medkit() -> bool:

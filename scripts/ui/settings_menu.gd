@@ -6,6 +6,7 @@ const QUALITY_IDS := ["low", "medium", "high"]
 const SHADOW_IDS := ["off", "low", "high"]
 
 @onready var _status_label: Label = $RootMargin/VBox/HeaderRow/StatusLabel
+@onready var _player_name_input: LineEdit = get_node_or_null("RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/PlayerNameRow/PlayerNameInput")
 @onready var _master_slider: HSlider = $RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/MasterRow/MasterSlider
 @onready var _master_val: Label = $RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/MasterRow/MasterVal
 @onready var _music_slider: HSlider = $RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/MusicRow/MusicSlider
@@ -42,6 +43,9 @@ func _ready() -> void:
 	_apply_graphics_button.pressed.connect(_on_apply_graphics_pressed)
 	_back_button.pressed.connect(_on_back_pressed)
 	_reset_button.pressed.connect(_on_reset_pressed)
+	if _player_name_input != null:
+		_player_name_input.text_submitted.connect(_on_player_name_committed)
+		_player_name_input.focus_exited.connect(_on_player_name_focus_exited)
 	AudioManager.call_deferred("bind_menu_ui_sounds", self)
 
 
@@ -80,8 +84,22 @@ func _load_from_config() -> void:
 	_shadow_quality_option.selected = maxi(0, SHADOW_IDS.find(sq))
 	_shadows_toggle.button_pressed = sh_on
 	_minimap_toggle.button_pressed = bool(ConfigManager.get_value("gameplay", "minimap_enabled", true))
+	if _player_name_input != null:
+		_player_name_input.text = PlayerManager.get_display_name()
 	_status_label.text = "PRESET: %s" % q.to_upper()
 	_syncing_ui = false
+
+
+func _on_player_name_committed(new_text: String) -> void:
+	var saved := PlayerManager.set_display_name(new_text, true)
+	if _player_name_input != null:
+		_player_name_input.text = saved
+	_status_label.text = "NAME SAVED: %s" % saved
+
+
+func _on_player_name_focus_exited() -> void:
+	if _player_name_input != null:
+		_on_player_name_committed(_player_name_input.text)
 
 
 func _update_volume_labels() -> void:

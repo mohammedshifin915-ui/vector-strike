@@ -20,6 +20,7 @@ signal host_disconnected(reason: String)
 const DUSTYARD_SCENE := "res://scenes/maps/dustyard/dustyard.tscn"
 const LOBBY_SCENE := "res://scenes/ui/lobby_menu.tscn"
 const MapRegistryScript := preload("res://scripts/maps/map_registry.gd")
+const LanDiscoveryScript := preload("res://scripts/networking/lan_discovery.gd")
 const CONNECT_TIMEOUT_SEC := 8.0
 const CONNECT_RATE_WINDOW_SEC := 2.0
 const HEALTH_LOG_INTERVAL_SEC := 30.0
@@ -50,6 +51,7 @@ var _last_port: int = NetworkProtocol.DEFAULT_PORT
 var _expected_room_id: String = ""
 var _ip_connect_timestamps: Dictionary = {} # ip (String) -> float (unix time)
 var _server_reporter: Node = null
+var _lan_broadcaster: Node = null
 
 
 func set_server_reporter(reporter: Node) -> void:
@@ -167,7 +169,7 @@ func host_room(
 	_health_timer = 0.0
 
 	if not GameStateManager.is_dedicated_server:
-		var pname := str(PlayerManager.local_profile.get("display_name", "Host"))
+		var pname := PlayerManager.get_display_name()
 		var host_team := 1 if initial_mode == NetworkProtocol.GameMode.TEAM_DEATHMATCH else 0
 		room_players[1] = {
 			"name": pname,
@@ -178,6 +180,12 @@ func host_room(
 
 	_set_state(ConnectionState.HOSTING, "Hosting %s (%s) on UDP %d (max %d)" % [clean_sname, resolved_id, port, clamped_cap])
 	_log_server("server_started", {"server_name": clean_sname, "room_id": resolved_id, "port": port, "max_players": clamped_cap})
+	if not GameStateManager.is_dedicated_server:
+		if _lan_broadcaster == null:
+			_lan_broadcaster = LanDiscoveryScript.new()
+			_lan_broadcaster.name = "LanBroadcaster"
+			add_child(_lan_broadcaster)
+		_lan_broadcaster.start_hosting_broadcast(_build_lan_broadcast_info(), room_players.size())
 	if GameStateManager.is_dedicated_server and _server_reporter != null:
 		if NetworkProtocol.is_valid_public_endpoint(resolved_host_ip):
 			_server_reporter.call("register_lobby", resolved_id, clean_sname, resolved_host_ip, port, clamped_cap, 0, "waiting")
@@ -249,6 +257,8 @@ func leave_match() -> void:
 
 
 func disconnect_from_match(emit_state: bool = true) -> void:
+	if _lan_broadcaster != null:
+		_lan_broadcaster.stop_hosting_broadcast()
 	_unbind_multiplayer_signals()
 	if _peer != null:
 		_peer.close()
@@ -440,9 +450,7 @@ func server_register_client(player_name: String, requested_room_id: String = "",
 		_peer.disconnect_peer(sender_id, false)
 		return
 
-	var clean_name := player_name.strip_edges().substr(0, 24)
-	if clean_name.is_empty():
-		clean_name = "Pilot_%d" % sender_id
+	var clean_name := PlayerManager.sanitize_display_name(player_name)
 	var existing_team := int(room_players[sender_id].get("team_id", 0)) if room_players.has(sender_id) else _assign_balanced_team(sender_id)
 	if int(room_info.get("game_mode", NetworkProtocol.GameMode.DEATHMATCH)) == NetworkProtocol.GameMode.TEAM_DEATHMATCH and existing_team == 0:
 		existing_team = _assign_balanced_team(sender_id)
@@ -508,6 +516,16 @@ func client_return_to_lobby(scene_path: String) -> void:
 
 func _broadcast_room_state() -> void:
 	client_sync_room.rpc(room_info, room_players)
+	if _lan_broadcaster != null and state == ConnectionState.HOSTING and not GameStateManager.is_dedicated_server:
+		_lan_broadcaster.update_broadcast_payload(_build_lan_broadcast_info(), room_players.size())
+
+
+func _build_lan_broadcast_info() -> Dictionary:
+	var info := room_info.duplicate()
+	var mid := str(info.get("map_id", "arena_01"))
+	var minfo := MapRegistryScript.get_map_info(mid)
+	info["map_name"] = str(minfo.get("name", mid.to_upper()))
+	return info
 
 
 func _bind_multiplayer_signals() -> void:
@@ -577,7 +595,7 @@ func _handle_server_peer_departure(peer_id: int, reason: String) -> void:
 
 func _on_connected_to_server() -> void:
 	_set_state(ConnectionState.CONNECTED, "Connected to %s:%d" % [_last_host, _last_port])
-	var pname := str(PlayerManager.local_profile.get("display_name", "Pilot"))
+	var pname := PlayerManager.get_display_name()
 	server_register_client.rpc_id(1, pname, _expected_room_id, PlayerManager.get_character_loadout())
 
 

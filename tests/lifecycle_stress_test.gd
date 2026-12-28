@@ -168,11 +168,11 @@ func _run_cycles() -> void:
 					errors.append("Cycle %d: Bot stuck in RELOAD after finish." % cycle)
 
 		# Player death & respawn -> bot reacquisition
-		restarted_player.health_component.take_damage(100.0, 100)
+		restarted_player.health_component.take_damage(200.0, 100)
 		if not restarted_player.health_component.is_dead:
 			errors.append("Cycle %d: Player did not die at 0 HP." % cycle)
 		restarted_player._respawn()
-		if restarted_player.health_component.is_dead or not is_equal_approx(restarted_player.health_component.current_health, 100.0):
+		if restarted_player.health_component.is_dead or not is_equal_approx(restarted_player.health_component.current_health, 200.0):
 			errors.append("Cycle %d: Player respawn failed." % cycle)
 
 		# Return to Main Menu

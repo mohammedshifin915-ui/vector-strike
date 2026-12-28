@@ -69,6 +69,26 @@ size_flags_horizontal = 3
 layout_mode = 2
 theme_override_constants/separation = 14
 
+[node name="ProfileTitle" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox"]
+layout_mode = 2
+text = "PLAYER PROFILE"
+
+[node name="PlayerNameRow" type="HBoxContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/PlayerNameRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+text = "Player Name"
+
+[node name="PlayerNameInput" type="LineEdit" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/PlayerNameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Enter display name"
+max_length = 16
+
 [node name="AudioTitle" type="Label" parent="RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox"]
 layout_mode = 2
 text = "AUDIO SETTINGS"
