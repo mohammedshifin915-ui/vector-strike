@@ -45,9 +45,11 @@ func start_hosting_broadcast(room_info: Dictionary, current_players: int, port_o
 
 func update_broadcast_payload(room_info: Dictionary, current_players: int) -> void:
 	var map_id := str(room_info.get("map_id", "arena_01"))
+	var lan_ip := str(room_info.get("lan_ip", room_info.get("host_ip", ""))).strip_edges()
 	_broadcast_payload = {
 		"magic": MAGIC,
 		"host_uid": _host_uid,
+		"host_ip": lan_ip,
 		"room_id": str(room_info.get("room_id", "VS-LAN")),
 		"server_name": str(room_info.get("server_name", "VECTOR STRIKE LAN")).substr(0, 28),
 		"port": int(room_info.get("port", NetworkProtocol.DEFAULT_PORT)),
@@ -77,6 +79,8 @@ func start_listening(port_override: int = -1) -> Error:
 		return OK
 	_listen_peer = PacketPeerUDP.new()
 	var err := _listen_peer.bind(discovery_port, "0.0.0.0")
+	if err != OK:
+		err = _listen_peer.bind(discovery_port, "*")
 	if err != OK:
 		_listen_peer = null
 		_is_listening = false
@@ -130,11 +134,30 @@ func _send_broadcast_packet(closing: bool) -> void:
 	var packet_dict := _broadcast_payload.duplicate()
 	packet_dict["closing"] = closing
 	var raw := JSON.stringify(packet_dict).to_utf8_buffer()
-	_broadcast_peer.set_dest_address("255.255.255.255", discovery_port)
-	_broadcast_peer.put_packet(raw)
-	# Also send to localhost so local multi-instance tests can discover without external LAN router.
-	_broadcast_peer.set_dest_address("127.0.0.1", discovery_port)
-	_broadcast_peer.put_packet(raw)
+	var targets := _collect_broadcast_targets()
+	for addr: String in targets:
+		_broadcast_peer.set_dest_address(addr, discovery_port)
+		_broadcast_peer.put_packet(raw)
+
+
+func _collect_broadcast_targets() -> Array[String]:
+	var targets: Array[String] = []
+	for ip_str: String in IP.get_local_addresses():
+		var clean := ip_str.strip_edges()
+		if clean.begins_with("::ffff:"):
+			clean = clean.substr(7)
+		if clean.contains(":") or clean.begins_with("127.") or clean.begins_with("169.254."):
+			continue
+		var parts := clean.split(".")
+		if parts.size() == 4:
+			var bcast := "%s.%s.%s.255" % [parts[0], parts[1], parts[2]]
+			if not targets.has(bcast):
+				targets.append(bcast)
+	if not targets.has("255.255.255.255"):
+		targets.append("255.255.255.255")
+	if not targets.has("127.0.0.1"):
+		targets.append("127.0.0.1")
+	return targets
 
 
 func _poll_incoming_packets() -> void:
@@ -171,7 +194,16 @@ func process_raw_packet(json_text: String, sender_ip: String, now_sec: float = -
 	var host_uid := str(d.get("host_uid", ""))
 	if host_uid == _host_uid and _is_broadcasting:
 		return false
-	var key := host_uid if not host_uid.is_empty() else ("%s:%d" % [sender_ip, port])
+	var clean_ip := sender_ip.strip_edges()
+	if clean_ip.begins_with("::ffff:"):
+		clean_ip = clean_ip.substr(7)
+	var adv_ip := str(d.get("host_ip", "")).strip_edges()
+	if (clean_ip.is_empty() or clean_ip == "0.0.0.0" or clean_ip.begins_with("127.")) and not adv_ip.is_empty() and not adv_ip.begins_with("127."):
+		clean_ip = adv_ip
+	if clean_ip.is_empty():
+		clean_ip = "127.0.0.1"
+
+	var key := host_uid if not host_uid.is_empty() else ("%s:%d" % [clean_ip, port])
 	if bool(d.get("closing", false)):
 		return _rooms.erase(key)
 
@@ -179,7 +211,7 @@ func process_raw_packet(json_text: String, sender_ip: String, now_sec: float = -
 	var room_entry := {
 		"key": key,
 		"host_uid": host_uid,
-		"host_ip": sender_ip,
+		"host_ip": clean_ip,
 		"port": port,
 		"room_id": str(d.get("room_id", "VS-LAN")).strip_edges().substr(0, 24),
 		"server_name": str(d.get("server_name", "VECTOR STRIKE LAN")).strip_edges().substr(0, 28),

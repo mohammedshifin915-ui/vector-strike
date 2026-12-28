@@ -24,17 +24,15 @@ environment_variant = "comms"
 
 [node name="RootPanel" type="PanelContainer" parent="."]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -380.0
-offset_top = -270.0
-offset_right = 380.0
-offset_bottom = 270.0
-grow_horizontal = 2
-grow_vertical = 2
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = 12.0
+offset_right = -28.0
+offset_bottom = -12.0
+grow_horizontal = 1
+grow_vertical = 1
 
 [node name="VBox" type="VBoxContainer" parent="RootPanel"]
 layout_mode = 2
@@ -136,54 +134,65 @@ text = "JOIN ROOM"
 layout_mode = 2
 text = "JOIN BY ID"
 
-[node name="PlayerList" type="ItemList" parent="RootPanel/VBox"]
-custom_minimum_size = Vector2(0, 75)
+[node name="ListsScroll" type="ScrollContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ListsVBox" type="VBoxContainer" parent="RootPanel/VBox/ListsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="PlayerList" type="ItemList" parent="RootPanel/VBox/ListsScroll/ListsVBox"]
+custom_minimum_size = Vector2(0, 68)
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="LanBrowserHeader" type="HBoxContainer" parent="RootPanel/VBox"]
+[node name="LanBrowserHeader" type="HBoxContainer" parent="RootPanel/VBox/ListsScroll/ListsVBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="LanBrowserLabel" type="Label" parent="RootPanel/VBox/LanBrowserHeader"]
+[node name="LanBrowserLabel" type="Label" parent="RootPanel/VBox/ListsScroll/ListsVBox/LanBrowserHeader"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "AVAILABLE LAN ROOMS"
 
-[node name="RefreshLanButton" type="Button" parent="RootPanel/VBox/LanBrowserHeader"]
+[node name="RefreshLanButton" type="Button" parent="RootPanel/VBox/ListsScroll/ListsVBox/LanBrowserHeader"]
 layout_mode = 2
 text = "REFRESH LAN"
 
-[node name="JoinLanButton" type="Button" parent="RootPanel/VBox/LanBrowserHeader"]
+[node name="JoinLanButton" type="Button" parent="RootPanel/VBox/ListsScroll/ListsVBox/LanBrowserHeader"]
 layout_mode = 2
 disabled = true
 text = "JOIN LAN"
 
-[node name="LanRoomsList" type="ItemList" parent="RootPanel/VBox"]
-custom_minimum_size = Vector2(0, 80)
+[node name="LanRoomsList" type="ItemList" parent="RootPanel/VBox/ListsScroll/ListsVBox"]
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="BrowserHeader" type="HBoxContainer" parent="RootPanel/VBox"]
+[node name="BrowserHeader" type="HBoxContainer" parent="RootPanel/VBox/ListsScroll/ListsVBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="BrowserLabel" type="Label" parent="RootPanel/VBox/BrowserHeader"]
+[node name="BrowserLabel" type="Label" parent="RootPanel/VBox/ListsScroll/ListsVBox/BrowserHeader"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "ONLINE ROOMS (DEDICATED SERVERS)"
 
-[node name="RefreshRoomsButton" type="Button" parent="RootPanel/VBox/BrowserHeader"]
+[node name="RefreshRoomsButton" type="Button" parent="RootPanel/VBox/ListsScroll/ListsVBox/BrowserHeader"]
 layout_mode = 2
 text = "REFRESH"
 
-[node name="JoinSelectedButton" type="Button" parent="RootPanel/VBox/BrowserHeader"]
+[node name="JoinSelectedButton" type="Button" parent="RootPanel/VBox/ListsScroll/ListsVBox/BrowserHeader"]
 layout_mode = 2
 disabled = true
 text = "JOIN SELECTED"
 
-[node name="OnlineRoomsList" type="ItemList" parent="RootPanel/VBox"]
-custom_minimum_size = Vector2(0, 85)
+[node name="OnlineRoomsList" type="ItemList" parent="RootPanel/VBox/ListsScroll/ListsVBox"]
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
 size_flags_vertical = 3
 

@@ -23,8 +23,8 @@ enum Posture {
 	PRONE = 2,
 }
 
-const POSTURE_HEIGHT := {0: 1.8, 1: 1.15, 2: 0.78}
-const POSTURE_RADIUS := {0: 0.4, 1: 0.4, 2: 0.36}
+const POSTURE_HEIGHT := {0: 1.8, 1: 1.15, 2: 0.84}
+const POSTURE_RADIUS := {0: 0.4, 1: 0.4, 2: 0.42}
 const POSTURE_SPEED_SCALE := {0: 1.0, 1: 0.58, 2: 0.32}
 const POSTURE_CAM_HEIGHT := {0: 1.5, 1: 1.0, 2: 0.55}
 const SPRINT_SPEED_MULTIPLIER := 1.32
@@ -81,6 +81,7 @@ var _heal_duration: float = 3.5
 var _heal_amount: float = 75.0
 var _step_timer: float = 0.0
 var _team_marker: MeshInstance3D = null
+var _prone_collider: CollisionShape3D = null
 var _name_tag: Label3D = null
 var player_display_name: String = ""
 var _last_attacker_peer_id: int = 0
@@ -90,6 +91,7 @@ func _ready() -> void:
 	_net_target_pos = global_position
 	if collision_shape != null and collision_shape.shape != null:
 		collision_shape.shape = collision_shape.shape.duplicate()
+	_ensure_prone_collider()
 	if health_component != null:
 		health_component.owner_peer_id = peer_id
 		health_component.died.connect(_on_died)
@@ -257,8 +259,26 @@ func request_posture(target: int, force: bool = false) -> bool:
 		camera_rig.set_target_height(float(POSTURE_CAM_HEIGHT[clamped]))
 	if visual_root != null:
 		visual_root.set_posture(clamped)
+	if _prone_collider != null:
+		_prone_collider.disabled = (clamped != Posture.PRONE)
+		if visual_root != null:
+			_prone_collider.rotation.y = visual_root.rotation.y
 	posture_changed.emit(current_posture)
 	return true
+
+
+func _ensure_prone_collider() -> void:
+	if _prone_collider != null:
+		return
+	_prone_collider = CollisionShape3D.new()
+	_prone_collider.name = "ProneBodyCollider"
+	var pcap := CapsuleShape3D.new()
+	pcap.radius = 0.26
+	pcap.height = 1.42
+	_prone_collider.shape = pcap
+	_prone_collider.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.28, 0.0))
+	_prone_collider.disabled = (current_posture != Posture.PRONE)
+	add_child(_prone_collider)
 
 
 func is_local_controlled() -> bool:
@@ -786,6 +806,8 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 		visual_root.update_locomotion(delta, horiz_speed, move_speed, grounded, velocity.y, is_aiming)
 		visual_root.set_sprint_state(is_sprinting)
 		visual_root.set_reload_state(weapon_controller != null and weapon_controller.is_reloading())
+		if _prone_collider != null and current_posture == Posture.PRONE:
+			_prone_collider.rotation.y = visual_root.rotation.y
 		if grounded and horiz_speed > 2.2 and is_local_controlled():
 			_step_timer -= delta
 			if _step_timer <= 0.0:

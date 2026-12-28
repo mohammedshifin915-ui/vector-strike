@@ -91,7 +91,7 @@ func _run_tests() -> void:
 
 	# 5. Prone & Ceiling clearance check
 	_assert(p.request_posture(PlayerController.Posture.PRONE), "Should enter PRONE")
-	_assert(is_equal_approx((p.collision_shape.shape as CapsuleShape3D).height, 0.78), "Prone capsule height must be 0.78")
+	_assert(is_equal_approx((p.collision_shape.shape as CapsuleShape3D).height, 0.84), "Prone capsule height must be 0.84")
 
 	var ceiling := StaticBody3D.new()
 	var ceil_col := CollisionShape3D.new()

@@ -8,8 +8,10 @@ const PROP_KEYWORDS := [
 	"sandbag", "pallet", "tank", "drum",
 ]
 
-const SKIP_RAMP_KEYWORDS := [
-	"ramp", "bridge", "stair", "step", "causeway", "roof", "wall",
+const SKIP_SOLID_MESH_KEYWORDS := [
+	"floor", "ground", "wall", "roof", "ceiling", "trim", "window", "sill",
+	"door", "frame", "light", "lamp", "decal", "grass", "leaf", "foliage",
+	"vine", "fern", "bush", "moss", "water", "sky", "cloud", "rib", "beam",
 ]
 
 
@@ -75,13 +77,23 @@ static func _repair_single_body(body: StaticBody3D, repair_root: StaticBody3D) -
 	if shapes.is_empty():
 		return
 	var lname_body := body.name.to_lower()
+	if lname_body.contains("ground") or lname_body.contains("floor") or lname_body.contains("terrain"):
+		return
 	var is_vehicle := lname_body.contains("truck") or lname_body.contains("apc") or lname_body.contains("tank") or lname_body.contains("jeep")
 	for mi: MeshInstance3D in meshes:
 		if mi.mesh == null or not mi.visible:
 			continue
 		var lname := mi.name.to_lower()
-		var is_named_prop := _is_solid_prop_name(mi.name)
-		if not is_vehicle and not is_named_prop:
+		var skip_mesh := false
+		for kw: String in SKIP_SOLID_MESH_KEYWORDS:
+			if lname.contains(kw):
+				skip_mesh = true
+				break
+		if skip_mesh:
+			continue
+		var is_named_prop := _is_solid_prop_name(mi.name) or lname_body.contains("interior")
+		var is_auto_mesh := mi.name.begins_with("@MeshInstance3D@") or mi.name.begins_with("Mesh")
+		if not is_vehicle and not is_named_prop and not is_auto_mesh:
 			continue
 		var aabb := mi.mesh.get_aabb()
 		var sz := aabb.size * mi.scale.abs()
@@ -89,7 +101,8 @@ static func _repair_single_body(body: StaticBody3D, repair_root: StaticBody3D) -
 			continue
 		var rel_center := body.global_transform.affine_inverse() * (mi.global_transform * (aabb.position + aabb.size * 0.5))
 		var min_y := rel_center.y - sz.y * 0.5
-		if min_y > 2.5:
+		var max_y := rel_center.y + sz.y * 0.5
+		if min_y > 2.2 or max_y < 0.15:
 			continue
 		var covered := false
 		for cs: CollisionShape3D in shapes:
@@ -117,7 +130,7 @@ static func _add_entrance_floor_ramps(map_root: Node3D, repair_root: StaticBody3
 				var bs := (cs.shape as BoxShape3D).size
 				var lname := (cs.name + " " + cs.get_parent().name).to_lower()
 				var skip := false
-				for kw: String in SKIP_RAMP_KEYWORDS:
+				for kw: String in ["ramp", "bridge", "stair", "step", "causeway", "roof", "wall"]:
 					if lname.contains(kw):
 						skip = true
 						break

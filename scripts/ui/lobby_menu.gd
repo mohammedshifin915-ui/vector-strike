@@ -23,13 +23,13 @@ const LanDiscoveryScript := preload("res://scripts/networking/lan_discovery.gd")
 @onready var create_button: Button = $RootPanel/VBox/HostRow/CreateButton
 @onready var join_button: Button = $RootPanel/VBox/JoinRow/JoinButton
 @onready var find_join_button: Button = $RootPanel/VBox/JoinRow/FindJoinButton
-@onready var player_list: ItemList = $RootPanel/VBox/PlayerList
-@onready var refresh_lan_button: Button = get_node_or_null("RootPanel/VBox/LanBrowserHeader/RefreshLanButton")
-@onready var join_lan_button: Button = get_node_or_null("RootPanel/VBox/LanBrowserHeader/JoinLanButton")
-@onready var lan_rooms_list: ItemList = get_node_or_null("RootPanel/VBox/LanRoomsList")
-@onready var refresh_rooms_button: Button = $RootPanel/VBox/BrowserHeader/RefreshRoomsButton
-@onready var join_selected_button: Button = $RootPanel/VBox/BrowserHeader/JoinSelectedButton
-@onready var online_rooms_list: ItemList = $RootPanel/VBox/OnlineRoomsList
+@onready var player_list: ItemList = $RootPanel/VBox/ListsScroll/ListsVBox/PlayerList
+@onready var refresh_lan_button: Button = get_node_or_null("RootPanel/VBox/ListsScroll/ListsVBox/LanBrowserHeader/RefreshLanButton")
+@onready var join_lan_button: Button = get_node_or_null("RootPanel/VBox/ListsScroll/ListsVBox/LanBrowserHeader/JoinLanButton")
+@onready var lan_rooms_list: ItemList = get_node_or_null("RootPanel/VBox/ListsScroll/ListsVBox/LanRoomsList")
+@onready var refresh_rooms_button: Button = $RootPanel/VBox/ListsScroll/ListsVBox/BrowserHeader/RefreshRoomsButton
+@onready var join_selected_button: Button = $RootPanel/VBox/ListsScroll/ListsVBox/BrowserHeader/JoinSelectedButton
+@onready var online_rooms_list: ItemList = $RootPanel/VBox/ListsScroll/ListsVBox/OnlineRoomsList
 @onready var ready_button: Button = $RootPanel/VBox/ActionRow/ReadyButton
 @onready var start_button: Button = $RootPanel/VBox/ActionRow/StartButton
 @onready var back_button: Button = $RootPanel/VBox/ActionRow/BackButton
@@ -61,6 +61,10 @@ func _ready() -> void:
 	elif lan_rooms_list != null:
 		lan_rooms_list.clear()
 		lan_rooms_list.add_item("Scanning local network for LAN rooms...")
+		get_tree().create_timer(2.0).timeout.connect(func() -> void:
+			if is_instance_valid(self) and _lan_rooms.is_empty() and _lan_discovery != null:
+				_lan_discovery.call("refresh_rooms")
+		)
 
 	if capacity_option != null:
 		capacity_option.clear()
@@ -339,13 +343,22 @@ func _join_lan_room(room: Dictionary) -> void:
 
 
 func _on_lan_rooms_updated(rooms: Array) -> void:
-	_lan_rooms = rooms
+	var filtered: Array = []
+	var self_rid := str(NetworkManager.room_info.get("room_id", ""))
+	var is_hosting_now := NetworkManager.state == NetworkManager.ConnectionState.HOSTING
+	for r: Variant in rooms:
+		if r is Dictionary:
+			var d := r as Dictionary
+			if is_hosting_now and not self_rid.is_empty() and str(d.get("room_id", "")) == self_rid:
+				continue
+			filtered.append(d)
+	_lan_rooms = filtered
 	if lan_rooms_list != null:
 		lan_rooms_list.clear()
-		if rooms.is_empty():
+		if _lan_rooms.is_empty():
 			lan_rooms_list.add_item("No LAN rooms found. Tap CREATE LAN ROOM or REFRESH LAN.")
 		else:
-			for r: Variant in rooms:
+			for r: Variant in _lan_rooms:
 				if r is Dictionary:
 					var d := r as Dictionary
 					var gm_str := "TDM" if int(d.get("game_mode", 1)) == NetworkProtocol.GameMode.TEAM_DEATHMATCH else "FFA"

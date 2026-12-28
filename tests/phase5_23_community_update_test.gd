@@ -25,6 +25,8 @@ func _ready() -> void:
 
 func _run_all() -> void:
 	await _test_map_collisions_and_entrances()
+	await _test_prone_collision_blocking()
+	await _test_lobby_responsive_layout()
 	await _test_loot_medkit_support()
 	await _test_health_200()
 	await _test_lan_discovery()
@@ -89,6 +91,54 @@ func _test_map_collisions_and_entrances() -> void:
 			walker.queue_free()
 
 		map_node.queue_free()
+		await get_tree().process_frame
+
+
+func _test_prone_collision_blocking() -> void:
+	var ps := ResourceLoader.load("res://scenes/maps/snow_base/snow_base.tscn") as PackedScene
+	var map_node := ps.instantiate() as ArenaMap
+	map_node.spawn_local_player_on_ready = false
+	add_child(map_node)
+	await get_tree().process_frame
+
+	var p := PlayerScene.instantiate() as PlayerController
+	p.peer_id = 77
+	map_node.add_child(p)
+	p.global_position = Vector3(-50.0, 0.05, -31.2)
+	await get_tree().process_frame
+	_assert(p._prone_collider != null and p._prone_collider.disabled, "ProneBodyCollider should be disabled when standing")
+	_assert(p.request_posture(PlayerController.Posture.PRONE, true), "Player should enter PRONE")
+	_assert(not p._prone_collider.disabled, "ProneBodyCollider must be enabled when PRONE")
+
+	# Crawl toward solid CommsWallS (-50, -33.5); prone body (~0.71m half-length) must stop before wall face
+	for _i in range(45):
+		p.velocity = Vector3(0.0, -9.8 * 0.016, -2.5)
+		p.move_and_slide()
+		await get_tree().physics_frame
+	_assert(p.global_position.z > -33.1, "Prone player penetrated solid CommsWallS (z=%.3f)" % p.global_position.z)
+
+	map_node.queue_free()
+	await get_tree().process_frame
+
+
+func _test_lobby_responsive_layout() -> void:
+	var lobby_ps := ResourceLoader.load("res://scenes/ui/lobby_menu.tscn") as PackedScene
+	for sz: Vector2 in [Vector2(1280, 720), Vector2(800, 480)]:
+		var host_ctrl := Control.new()
+		host_ctrl.position = Vector2.ZERO
+		host_ctrl.size = sz
+		add_child(host_ctrl)
+		var lobby := lobby_ps.instantiate() as Control
+		host_ctrl.add_child(lobby)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		for btn_name: String in ["ReadyButton", "StartButton", "BackButton"]:
+			var btn := lobby.get_node_or_null("RootPanel/VBox/ActionRow/" + btn_name) as Control
+			_assert(btn != null and btn.visible, "Missing %s in LobbyMenu" % btn_name)
+			if btn != null:
+				var r := btn.get_global_rect()
+				_assert(r.position.y >= 0.0 and r.end.y <= sz.y + 1.0, "%s clipped at %s (rect=%s)" % [btn_name, str(sz), str(r)])
+		host_ctrl.queue_free()
 		await get_tree().process_frame
 
 
@@ -219,6 +269,26 @@ func _test_lan_discovery() -> void:
 
 	listener.stop_listening()
 	listener.queue_free()
+
+	# Real UDP socket loopback discovery test
+	var udp_port := 17779
+	var host_disc := LanDiscoveryScript.new()
+	var client_disc := LanDiscoveryScript.new()
+	add_child(host_disc)
+	add_child(client_disc)
+	_assert(client_disc.start_listening(udp_port) == OK, "Client failed to bind UDP %d" % udp_port)
+	host_disc.start_hosting_broadcast({"room_id": "VS-UDP1", "server_name": "UDP TEST", "port": 7777, "map_id": "arena_01", "map_name": "DUSTYARD", "game_mode": 1, "max_players": 4, "lan_ip": "192.168.1.50"}, 1, udp_port)
+	for _i in range(25):
+		await get_tree().create_timer(0.05).timeout
+		if not client_disc.get_discovered_rooms().is_empty():
+			break
+	var udp_rooms := client_disc.get_discovered_rooms()
+	_assert(udp_rooms.size() == 1 and str(udp_rooms[0].get("room_id", "")) == "VS-UDP1", "Real UDP LAN discovery failed to receive room (got %d)" % udp_rooms.size())
+	_assert(not str(udp_rooms[0].get("host_ip", "")).begins_with("::ffff:"), "host_ip must not have ::ffff: prefix")
+	host_disc.stop_hosting_broadcast()
+	client_disc.stop_listening()
+	host_disc.queue_free()
+	client_disc.queue_free()
 	await get_tree().process_frame
 
 
