@@ -2,3 +2,8 @@
 .godot/
 /android/
 /build/
+
+# Android release signing artifacts
+*.keystore
+*.jks
+*.idsig
