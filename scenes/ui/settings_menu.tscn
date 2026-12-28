@@ -236,6 +236,15 @@ custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 text = "APPLY GRAPHICS"
 
+[node name="ControlsPanel" type="PanelContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ControlsVBox" type="VBoxContainer" parent="RootMargin/VBox/ScrollContainer/SectionsRow/ControlsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
 [node name="FooterRow" type="HBoxContainer" parent="RootMargin/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 16

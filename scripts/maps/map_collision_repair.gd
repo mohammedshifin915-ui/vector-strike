@@ -30,6 +30,7 @@ static func apply_to_map(map_root: Node3D) -> void:
 	_repair_archways(map_root, repair_root)
 	_repair_uncovered_solid_meshes(map_root, repair_root)
 	_add_entrance_floor_ramps(map_root, repair_root)
+	_repair_jungle_bridges(map_root, repair_root)
 
 
 static func _repair_archways(map_root: Node3D, repair_root: StaticBody3D) -> void:
@@ -191,6 +192,49 @@ static func _make_ramp_box(size: Vector3, pos: Vector3, rot_rad: Vector3) -> Col
 	cs.shape = b
 	cs.transform = Transform3D(Basis.from_euler(rot_rad), pos)
 	return cs
+
+
+static func _repair_jungle_bridges(map_root: Node3D, repair_root: StaticBody3D) -> void:
+	for bname: String in ["WoodenBridgeDeck", "StoneBridgeDeck", "FordCauseway"]:
+		var deck := map_root.find_child(bname, true, false) as StaticBody3D
+		if deck == null:
+			continue
+		var cs := deck.get_node_or_null("Collision") as CollisionShape3D
+		if cs == null or not (cs.shape is BoxShape3D):
+			continue
+		var bs := (cs.shape as BoxShape3D).size
+		var mi := deck.get_node_or_null("Mesh") as MeshInstance3D
+		var mat: Material = mi.material_override if mi != null else null
+		var center := cs.global_position
+		var top_y := center.y + bs.y * 0.5
+		var base_y := -0.04
+		var rise := top_y - base_y
+		if rise <= 0.04:
+			continue
+		var skirt := clampf(rise * 4.2, 1.4, 2.6)
+		var overlap := 0.25
+		var slope_angle := atan2(rise, skirt)
+		var slope_len := sqrt(skirt * skirt + rise * rise)
+		var thickness := 0.12
+		var mid_y := (base_y + top_y) * 0.5 - thickness * 0.5 + 0.02
+		var ramp_w := maxf(2.0, bs.z - 0.6)
+		var hx := bs.x * 0.5
+
+		var west_pos := Vector3(center.x - hx - skirt * 0.5 + overlap, mid_y, center.z)
+		var east_pos := Vector3(center.x + hx + skirt * 0.5 - overlap, mid_y, center.z)
+		var ramp_size := Vector3(slope_len, thickness, ramp_w)
+		repair_root.add_child(_make_ramp_box(ramp_size, west_pos, Vector3(0.0, 0.0, slope_angle)))
+		repair_root.add_child(_make_ramp_box(ramp_size, east_pos, Vector3(0.0, 0.0, -slope_angle)))
+
+		if not GameStateManager.is_dedicated_server:
+			for pair: Array in [[west_pos, Vector3(0.0, 0.0, slope_angle)], [east_pos, Vector3(0.0, 0.0, -slope_angle)]]:
+				var rmesh := MeshInstance3D.new()
+				var bmesh := BoxMesh.new()
+				bmesh.size = ramp_size
+				rmesh.mesh = bmesh
+				rmesh.material_override = mat
+				rmesh.transform = Transform3D(Basis.from_euler(pair[1] as Vector3), pair[0] as Vector3)
+				map_root.add_child(rmesh)
 
 
 static func _make_box_collider(size: Vector3, world_xf: Transform3D) -> CollisionShape3D:

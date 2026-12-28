@@ -73,6 +73,8 @@ var _bound_player: PlayerController
 var _match_manager: MatchManager
 var _hitmarker_timer: float = 0.0
 var _damage_flash_timer: float = 0.0
+var _sprint_was_moving: bool = false
+var _sprint_idle_grace: float = 0.0
 var _kill_feed_timer: float = 0.0
 var _match_elapsed: float = 0.0
 var _score: int = 0
@@ -124,8 +126,8 @@ func _ready() -> void:
 	if switch_button != null:
 		switch_button.pressed.connect(func(): InputManager.trigger_touch_weapon_switch())
 	if sprint_button != null:
-		sprint_button.button_down.connect(func(): InputManager.set_touch_sprint(true))
-		sprint_button.button_up.connect(func(): InputManager.set_touch_sprint(false))
+		sprint_button.button_down.connect(_on_sprint_button_down)
+		sprint_button.button_up.connect(_on_sprint_button_up)
 		sprint_button.visibility_changed.connect(func():
 			if not sprint_button.visible:
 				InputManager.set_touch_sprint(false)
@@ -368,15 +370,46 @@ func _process(delta: float) -> void:
 	if sprint_button != null and _bound_player != null:
 		var is_dead := _bound_player.health_component != null and _bound_player.health_component.is_dead
 		var can_sprint := _bound_player.current_posture == PlayerController.Posture.STANDING and not _bound_player.is_healing and not is_dead
+		var sprint_mode := str(ConfigManager.get_value("controls", "sprint_mode", "toggle")).to_lower()
 		sprint_button.disabled = not can_sprint
 		if not can_sprint:
 			InputManager.set_touch_sprint(false)
+			_sprint_was_moving = false
 			sprint_button.modulate = Color(0.55, 0.58, 0.62, 0.55)
-		elif _bound_player.is_sprinting:
-			sprint_button.modulate = Color(1.0, 0.42, 0.42, 1.0)
 		else:
-			var sp_op := float((_layout_data.get("sprint", {}) as Dictionary).get("opacity", 0.82))
-			sprint_button.modulate = Color(1.0, 1.0, 1.0, sp_op)
+			if sprint_mode == "toggle" and InputManager.is_sprint_held():
+				if InputManager.get_move_vector().length() > 0.15:
+					_sprint_was_moving = true
+				elif _sprint_was_moving:
+					InputManager.set_touch_sprint(false)
+					_sprint_was_moving = false
+				else:
+					_sprint_idle_grace -= delta
+					if _sprint_idle_grace <= 0.0:
+						InputManager.set_touch_sprint(false)
+			var sprint_active := _bound_player.is_sprinting or (sprint_mode == "toggle" and InputManager.is_sprint_held())
+			if sprint_active:
+				sprint_button.modulate = Color(1.0, 0.34, 0.34, 1.0)
+			else:
+				var sp_op := float((_layout_data.get("sprint", {}) as Dictionary).get("opacity", 0.82))
+				sprint_button.modulate = Color(1.0, 1.0, 1.0, sp_op)
+
+
+func _on_sprint_button_down() -> void:
+	var sprint_mode := str(ConfigManager.get_value("controls", "sprint_mode", "toggle")).to_lower()
+	if sprint_mode == "toggle":
+		var next := not InputManager.is_sprint_held()
+		InputManager.set_touch_sprint(next)
+		_sprint_was_moving = InputManager.get_move_vector().length() > 0.15
+		_sprint_idle_grace = 0.65
+	else:
+		InputManager.set_touch_sprint(true)
+
+
+func _on_sprint_button_up() -> void:
+	var sprint_mode := str(ConfigManager.get_value("controls", "sprint_mode", "toggle")).to_lower()
+	if sprint_mode != "toggle":
+		InputManager.set_touch_sprint(false)
 
 
 func _on_thermal_warning_changed(active: bool, msg: String) -> void:

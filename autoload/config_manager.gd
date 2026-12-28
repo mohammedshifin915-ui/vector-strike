@@ -10,6 +10,13 @@ const DEFAULTS := {
 	"controls": {
 		"move_sensitivity": 1.0,
 		"camera_sensitivity": 1.0,
+		"camera_sens_horizontal": 1.0,
+		"camera_sens_vertical": 1.0,
+		"aim_sensitivity": 0.85,
+		"ads_sensitivity": 0.75,
+		"scope_sensitivity": 0.55,
+		"sensitivity_preset": "medium",
+		"sprint_mode": "toggle",
 		"touch_camera_sensitivity": 0.35,
 		"touch_joystick_deadzone": 0.12,
 		"invert_y": false,

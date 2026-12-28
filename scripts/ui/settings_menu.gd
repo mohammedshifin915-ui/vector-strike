@@ -4,6 +4,44 @@ extends Control
 const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const QUALITY_IDS := ["low", "medium", "high"]
 const SHADOW_IDS := ["off", "low", "high"]
+const SENSITIVITY_PRESET_IDS := ["low", "medium", "high", "custom"]
+const SPRINT_MODE_IDS := ["toggle", "hold"]
+
+const SENSITIVITY_PRESETS := {
+	"low": {
+		"camera_sensitivity": 0.65,
+		"camera_sens_horizontal": 0.85,
+		"camera_sens_vertical": 0.80,
+		"aim_sensitivity": 0.60,
+		"ads_sensitivity": 0.55,
+		"scope_sensitivity": 0.40,
+	},
+	"medium": {
+		"camera_sensitivity": 1.0,
+		"camera_sens_horizontal": 1.0,
+		"camera_sens_vertical": 1.0,
+		"aim_sensitivity": 0.85,
+		"ads_sensitivity": 0.75,
+		"scope_sensitivity": 0.55,
+	},
+	"high": {
+		"camera_sensitivity": 1.50,
+		"camera_sens_horizontal": 1.25,
+		"camera_sens_vertical": 1.15,
+		"aim_sensitivity": 1.20,
+		"ads_sensitivity": 1.00,
+		"scope_sensitivity": 0.80,
+	},
+}
+
+const SENSITIVITY_SLIDER_SPECS := [
+	{"key": "camera_sensitivity", "label": "General Camera"},
+	{"key": "camera_sens_horizontal", "label": "Horizontal"},
+	{"key": "camera_sens_vertical", "label": "Vertical"},
+	{"key": "aim_sensitivity", "label": "General Aim"},
+	{"key": "ads_sensitivity", "label": "ADS"},
+	{"key": "scope_sensitivity", "label": "Scope"},
+]
 
 @onready var _status_label: Label = $RootMargin/VBox/HeaderRow/StatusLabel
 @onready var _player_name_input: LineEdit = get_node_or_null("RootMargin/VBox/ScrollContainer/SectionsRow/AudioPanel/AudioVBox/PlayerNameRow/PlayerNameInput")
@@ -21,6 +59,13 @@ const SHADOW_IDS := ["off", "low", "high"]
 @onready var _shadows_toggle: CheckButton = $RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/ShadowsToggle
 @onready var _minimap_toggle: CheckButton = $RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/MinimapToggle
 @onready var _apply_graphics_button: Button = $RootMargin/VBox/ScrollContainer/SectionsRow/GraphicsPanel/GraphicsVBox/ApplyGraphicsButton
+@onready var _controls_vbox: VBoxContainer = get_node_or_null("RootMargin/VBox/ScrollContainer/SectionsRow/ControlsPanel/ControlsVBox")
+
+var _sens_preset_option: OptionButton
+var _sprint_mode_option: OptionButton
+var _sens_sliders: Dictionary = {} # key -> HSlider
+var _sens_labels: Dictionary = {} # key -> Label
+var _reset_sens_button: Button
 
 @onready var _back_button: Button = $RootMargin/VBox/FooterRow/BackButton
 @onready var _reset_button: Button = $RootMargin/VBox/FooterRow/ResetButton
@@ -30,6 +75,7 @@ var _syncing_ui: bool = false
 
 func _ready() -> void:
 	TacticalCommandBackdrop.apply_menu_theme(self)
+	_build_controls_panel()
 	_populate_options()
 	_load_from_config()
 
@@ -86,8 +132,156 @@ func _load_from_config() -> void:
 	_minimap_toggle.button_pressed = bool(ConfigManager.get_value("gameplay", "minimap_enabled", true))
 	if _player_name_input != null:
 		_player_name_input.text = PlayerManager.get_display_name()
+	_load_controls_from_config()
 	_status_label.text = "PRESET: %s" % q.to_upper()
 	_syncing_ui = false
+
+
+func _build_controls_panel() -> void:
+	if _controls_vbox == null:
+		return
+	var title := Label.new()
+	title.text = "SENSITIVITY & SPRINT"
+	_controls_vbox.add_child(title)
+
+	var sprint_row := HBoxContainer.new()
+	sprint_row.custom_minimum_size = Vector2(0, 40)
+	sprint_row.add_theme_constant_override("separation", 10)
+	var sprint_lbl := Label.new()
+	sprint_lbl.custom_minimum_size = Vector2(130, 0)
+	sprint_lbl.text = "Sprint Mode"
+	sprint_row.add_child(sprint_lbl)
+	_sprint_mode_option = OptionButton.new()
+	_sprint_mode_option.custom_minimum_size = Vector2(0, 40)
+	_sprint_mode_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sprint_mode_option.add_item("Toggle Sprint")
+	_sprint_mode_option.add_item("Hold Sprint")
+	_sprint_mode_option.item_selected.connect(_on_sprint_mode_selected)
+	sprint_row.add_child(_sprint_mode_option)
+	_controls_vbox.add_child(sprint_row)
+
+	var preset_row := HBoxContainer.new()
+	preset_row.custom_minimum_size = Vector2(0, 40)
+	preset_row.add_theme_constant_override("separation", 10)
+	var preset_lbl := Label.new()
+	preset_lbl.custom_minimum_size = Vector2(130, 0)
+	preset_lbl.text = "Sens Preset"
+	preset_row.add_child(preset_lbl)
+	_sens_preset_option = OptionButton.new()
+	_sens_preset_option.custom_minimum_size = Vector2(0, 40)
+	_sens_preset_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sens_preset_option.add_item("Low")
+	_sens_preset_option.add_item("Medium")
+	_sens_preset_option.add_item("High")
+	_sens_preset_option.add_item("Custom")
+	_sens_preset_option.item_selected.connect(_on_sens_preset_selected)
+	preset_row.add_child(_sens_preset_option)
+	_controls_vbox.add_child(preset_row)
+
+	for spec: Dictionary in SENSITIVITY_SLIDER_SPECS:
+		var key := str(spec["key"])
+		var row := HBoxContainer.new()
+		row.custom_minimum_size = Vector2(0, 34)
+		row.add_theme_constant_override("separation", 8)
+		var lbl := Label.new()
+		lbl.custom_minimum_size = Vector2(130, 0)
+		lbl.text = str(spec["label"])
+		row.add_child(lbl)
+
+		var slider := HSlider.new()
+		slider.min_value = 0.20
+		slider.max_value = 2.50
+		slider.step = 0.05
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slider.value_changed.connect(_on_sens_slider_changed.bind(key))
+		row.add_child(slider)
+
+		var val_lbl := Label.new()
+		val_lbl.custom_minimum_size = Vector2(54, 0)
+		val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(val_lbl)
+
+		_sens_sliders[key] = slider
+		_sens_labels[key] = val_lbl
+		_controls_vbox.add_child(row)
+
+	_reset_sens_button = Button.new()
+	_reset_sens_button.custom_minimum_size = Vector2(0, 42)
+	_reset_sens_button.text = "RESET SENSITIVITY"
+	_reset_sens_button.pressed.connect(_on_reset_sensitivity_pressed)
+	_controls_vbox.add_child(_reset_sens_button)
+
+
+func _load_controls_from_config() -> void:
+	if _sprint_mode_option != null:
+		var sm := str(ConfigManager.get_value("controls", "sprint_mode", "toggle")).to_lower()
+		_sprint_mode_option.selected = maxi(0, SPRINT_MODE_IDS.find(sm))
+	if _sens_preset_option != null:
+		var sp := str(ConfigManager.get_value("controls", "sensitivity_preset", "medium")).to_lower()
+		_sens_preset_option.selected = maxi(0, SENSITIVITY_PRESET_IDS.find(sp))
+	for spec: Dictionary in SENSITIVITY_SLIDER_SPECS:
+		var key := str(spec["key"])
+		var val := float(ConfigManager.get_value("controls", key, 1.0))
+		if _sens_sliders.has(key):
+			(_sens_sliders[key] as HSlider).value = val
+		if _sens_labels.has(key):
+			(_sens_labels[key] as Label).text = "%.2fx" % val
+
+
+func _on_sprint_mode_selected(index: int) -> void:
+	if _syncing_ui:
+		return
+	var mode_id: String = SPRINT_MODE_IDS[clampi(index, 0, SPRINT_MODE_IDS.size() - 1)]
+	ConfigManager.set_value("controls", "sprint_mode", mode_id)
+	_status_label.text = "SPRINT: %s" % mode_id.to_upper()
+
+
+func _on_sens_preset_selected(index: int) -> void:
+	if _syncing_ui:
+		return
+	var pid: String = SENSITIVITY_PRESET_IDS[clampi(index, 0, SENSITIVITY_PRESET_IDS.size() - 1)]
+	ConfigManager.set_value("controls", "sensitivity_preset", pid, false)
+	if SENSITIVITY_PRESETS.has(pid):
+		var cfg: Dictionary = SENSITIVITY_PRESETS[pid]
+		_syncing_ui = true
+		for key: String in cfg.keys():
+			var v := float(cfg[key])
+			ConfigManager.set_value("controls", key, v, false)
+			if _sens_sliders.has(key):
+				(_sens_sliders[key] as HSlider).value = v
+			if _sens_labels.has(key):
+				(_sens_labels[key] as Label).text = "%.2fx" % v
+		_syncing_ui = false
+	ConfigManager.save_config()
+	_status_label.text = "SENSITIVITY: %s" % pid.to_upper()
+
+
+func _on_sens_slider_changed(val: float, key: String) -> void:
+	if _sens_labels.has(key):
+		(_sens_labels[key] as Label).text = "%.2fx" % val
+	if _syncing_ui:
+		return
+	ConfigManager.set_value("controls", key, val, false)
+	ConfigManager.set_value("controls", "sensitivity_preset", "custom", true)
+	if _sens_preset_option != null:
+		_syncing_ui = true
+		_sens_preset_option.selected = SENSITIVITY_PRESET_IDS.find("custom")
+		_syncing_ui = false
+	_status_label.text = "SENSITIVITY SAVED"
+
+
+func _on_reset_sensitivity_pressed() -> void:
+	var ctrl_defaults: Dictionary = ConfigManager.DEFAULTS.get("controls", {})
+	ConfigManager.set_value("controls", "sensitivity_preset", "medium", false)
+	for spec: Dictionary in SENSITIVITY_SLIDER_SPECS:
+		var key := str(spec["key"])
+		ConfigManager.set_value("controls", key, float(ctrl_defaults.get(key, 1.0)), false)
+	ConfigManager.save_config()
+	_syncing_ui = true
+	_load_controls_from_config()
+	_syncing_ui = false
+	_status_label.text = "SENSITIVITY RESET"
 
 
 func _on_player_name_committed(new_text: String) -> void:

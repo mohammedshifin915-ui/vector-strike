@@ -67,12 +67,21 @@ func _process(delta: float) -> void:
 		global_position = global_position.lerp(target_pos, clampf(follow_smoothness * delta, 0.0, 1.0))
 
 	var look_delta := InputManager.consume_look_delta()
+	var is_aiming := InputManager.is_aim_held()
+	var is_scoped := _is_scoped_weapon_active()
 	if look_delta.length_squared() > 0.0:
+		var aim_mult := 1.0
+		if is_aiming:
+			var gen_aim := float(ConfigManager.get_value("controls", "aim_sensitivity", 0.85))
+			var ads_sens := float(ConfigManager.get_value("controls", "ads_sensitivity", 0.75))
+			aim_mult = gen_aim * ads_sens
+			if is_scoped:
+				aim_mult *= float(ConfigManager.get_value("controls", "scope_sensitivity", 0.55))
 		var invert_y := bool(ConfigManager.get_value("controls", "invert_y", false))
 		var y_sign := 1.0 if invert_y else -1.0
-		_yaw -= look_delta.x * 0.01
+		_yaw -= look_delta.x * 0.01 * aim_mult
 		_pitch = clampf(
-			_pitch + look_delta.y * 0.01 * y_sign,
+			_pitch + look_delta.y * 0.01 * aim_mult * y_sign,
 			deg_to_rad(min_pitch_deg),
 			deg_to_rad(max_pitch_deg)
 		)
@@ -86,8 +95,27 @@ func _process(delta: float) -> void:
 	_recoil_yaw_offset = lerpf(_recoil_yaw_offset, 0.0, rec_t)
 
 	if camera != null:
-		var target_fov := aim_fov if InputManager.is_aim_held() else base_fov
+		var target_fov := base_fov
+		if is_aiming:
+			target_fov = 36.0 if _get_active_weapon_id() == "sniper_vanguard" else (44.0 if is_scoped else aim_fov)
 		camera.fov = lerpf(camera.fov, target_fov, clampf(fov_lerp_speed * delta, 0.0, 1.0))
+
+
+func _get_active_weapon_id() -> String:
+	var parent_node := get_parent()
+	if parent_node == null:
+		return ""
+	var wc := parent_node.get_node_or_null("WeaponController")
+	if wc != null and wc.has_method("get_current_weapon"):
+		var w: Variant = wc.call("get_current_weapon")
+		if w != null and w.get("weapon_id") != null:
+			return str(w.get("weapon_id"))
+	return ""
+
+
+func _is_scoped_weapon_active() -> bool:
+	var wid := _get_active_weapon_id()
+	return wid == "sniper_vanguard" or wid == "m80_marksman"
 
 
 func apply_recoil(pitch_deg: float, yaw_deg: float, recovery_speed: float = 10.0) -> void:

@@ -155,7 +155,10 @@ func get_move_vector() -> Vector2:
 func consume_look_delta() -> Vector2:
 	var touch_sens := float(ConfigManager.get_value("controls", "touch_camera_sensitivity", 0.35))
 	var global_sens := float(ConfigManager.get_value("controls", "camera_sensitivity", 1.0))
-	var delta := (_touch_look_delta * touch_sens + _mouse_look_delta * 0.2) * global_sens
+	var horiz_sens := float(ConfigManager.get_value("controls", "camera_sens_horizontal", 1.0))
+	var vert_sens := float(ConfigManager.get_value("controls", "camera_sens_vertical", 1.0))
+	var raw := (_touch_look_delta * touch_sens + _mouse_look_delta * 0.2) * global_sens
+	var delta := Vector2(raw.x * horiz_sens, raw.y * vert_sens)
 	_touch_look_delta = Vector2.ZERO
 	_mouse_look_delta = Vector2.ZERO
 	return delta
