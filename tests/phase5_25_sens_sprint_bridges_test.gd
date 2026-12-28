@@ -60,9 +60,18 @@ func _test_sensitivity_settings_and_camera() -> void:
 	_assert(is_equal_approx(float(ConfigManager.get_value("controls", "camera_sens_horizontal", 0.0)), 2.0), "Custom sensitivity must persist")
 
 	# Verify actual ThirdPersonCamera response changes with sensitivity
+	var floor_body := StaticBody3D.new()
+	var fcs := CollisionShape3D.new()
+	var fbox := BoxShape3D.new()
+	fbox.size = Vector3(80.0, 1.0, 80.0)
+	fcs.shape = fbox
+	fcs.position = Vector3(0.0, -0.5, 0.0)
+	floor_body.add_child(fcs)
+	add_child(floor_body)
 	var p := PlayerScene.instantiate() as PlayerController
 	p.peer_id = 1
 	add_child(p)
+	p.global_position = Vector3(0.0, 0.05, 0.0)
 	await get_tree().process_frame
 	var cam := p.camera_rig
 	_assert(cam != null, "Player missing CameraRig")
@@ -104,59 +113,80 @@ func _test_sensitivity_settings_and_camera() -> void:
 
 func _test_sprint_toggle_and_hold() -> void:
 	InputManager.reset_inputs()
+	var floor_body := StaticBody3D.new()
+	var fcs := CollisionShape3D.new()
+	var fbox := BoxShape3D.new()
+	fbox.size = Vector3(80.0, 1.0, 80.0)
+	fcs.shape = fbox
+	fcs.position = Vector3(0.0, -0.5, 0.0)
+	floor_body.add_child(fcs)
+	add_child(floor_body)
 	var p := PlayerScene.instantiate() as PlayerController
 	p.peer_id = 1
 	add_child(p)
+	p.global_position = Vector3(0.0, 0.05, 0.0)
 	var hud := TouchHudScene.instantiate() as TouchHUD
 	add_child(hud)
 	await get_tree().process_frame
 	hud.call("_bind_player", p)
 	await get_tree().process_frame
 
-	# 1. Toggle mode: tap down + up keeps sprint active while moving; releasing move stops sprint
+	# 1. Toggle AUTO-RUN mode: tap Sprint WITHOUT joystick input -> player moves forward continuously
 	ConfigManager.set_value("controls", "sprint_mode", "toggle", false)
-	InputManager.set_touch_move(Vector2(0.0, -1.0))
-	hud.call("_on_sprint_button_down")
-	hud.call("_on_sprint_button_up")
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	_assert(InputManager.is_sprint_held() and p.is_sprinting, "Toggle sprint should stay active after releasing button")
-
-	# Tap again -> deactivates
-	hud.call("_on_sprint_button_down")
-	hud.call("_on_sprint_button_up")
-	await get_tree().physics_frame
-	_assert(not InputManager.is_sprint_held() and not p.is_sprinting, "Second tap must deactivate toggle sprint")
-
-	# Activate again, then release movement -> deactivates
-	hud.call("_on_sprint_button_down")
-	hud.call("_on_sprint_button_up")
-	await get_tree().physics_frame
-	_assert(p.is_sprinting, "Sprint should be active while moving")
 	InputManager.set_touch_move(Vector2.ZERO)
-	await get_tree().process_frame
-	await get_tree().physics_frame
-	_assert(not InputManager.is_sprint_held() and not p.is_sprinting, "Releasing movement must stop toggle sprint")
+	var start_pos := p.global_position
+	hud.call("_on_sprint_button_down")
+	hud.call("_on_sprint_button_up")
+	for _i in range(20):
+		await get_tree().physics_frame
+	_assert(InputManager.is_sprint_held() and p.is_sprinting, "Auto-run should activate without joystick input")
+	_assert(p.global_position.distance_to(start_pos) > 0.5, "Auto-run must move player forward without joystick input")
 
-	# Crouch/prone compatibility
-	InputManager.set_touch_move(Vector2(0.0, -1.0))
+	# Move joystick to steer direction -> releasing joystick must NOT stop auto-run
+	InputManager.set_touch_move(Vector2(1.0, 0.0))
+	for _i in range(6):
+		await get_tree().physics_frame
+	_assert(p.is_sprinting and p.velocity.x > 1.0, "Joystick must steer direction while auto-running")
+	InputManager.set_touch_move(Vector2.ZERO)
+	for _i in range(6):
+		await get_tree().physics_frame
+	_assert(InputManager.is_sprint_held() and p.is_sprinting, "Releasing joystick must NOT stop auto-run")
+
+	# Tap again -> disables auto-run
+	hud.call("_on_sprint_button_down")
+	hud.call("_on_sprint_button_up")
+	await get_tree().physics_frame
+	_assert(not InputManager.is_sprint_held() and not p.is_sprinting, "Second tap must deactivate auto-run")
+
+	# Crouch/prone/death compatibility
 	hud.call("_on_sprint_button_down")
 	hud.call("_on_sprint_button_up")
 	await get_tree().physics_frame
 	p.request_posture(PlayerController.Posture.CROUCHING, true)
 	await get_tree().process_frame
 	await get_tree().physics_frame
-	_assert(not p.is_sprinting, "Crouching must stop sprint")
+	_assert(not InputManager.is_sprint_held() and not p.is_sprinting, "Crouching must cancel auto-run")
+	p.request_posture(PlayerController.Posture.STANDING, true)
+
+	hud.call("_on_sprint_button_down")
+	hud.call("_on_sprint_button_up")
+	await get_tree().physics_frame
+	p.request_posture(PlayerController.Posture.PRONE, true)
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	_assert(not InputManager.is_sprint_held() and not p.is_sprinting, "Prone must cancel auto-run")
 	p.request_posture(PlayerController.Posture.STANDING, true)
 
 	# 2. Hold mode
 	ConfigManager.set_value("controls", "sprint_mode", "hold", false)
+	InputManager.set_touch_move(Vector2(0.0, -1.0))
 	hud.call("_on_sprint_button_down")
 	await get_tree().physics_frame
 	_assert(p.is_sprinting, "Hold sprint should activate on button_down")
 	hud.call("_on_sprint_button_up")
 	await get_tree().physics_frame
 	_assert(not p.is_sprinting, "Hold sprint should deactivate on button_up")
+	InputManager.set_touch_move(Vector2.ZERO)
 
 	# 3. Multiplayer sync state
 	p.peer_id = 0
@@ -165,6 +195,7 @@ func _test_sprint_toggle_and_hold() -> void:
 
 	hud.queue_free()
 	p.queue_free()
+	floor_body.queue_free()
 	await get_tree().process_frame
 
 

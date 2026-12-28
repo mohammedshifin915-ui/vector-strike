@@ -180,7 +180,11 @@ func _physics_process(delta: float) -> void:
 		request_posture(Posture.STANDING)
 
 	var sprint_requested := InputManager.is_sprint_held()
-	var can_sprint_now := current_posture == Posture.STANDING and not is_aiming and not is_firing and not is_healing and move_input.length() > 0.15
+	var sprint_mode := str(ConfigManager.get_value("controls", "sprint_mode", "toggle")).to_lower()
+	var auto_run := sprint_requested and sprint_mode == "toggle"
+	if auto_run and current_posture == Posture.STANDING and not is_healing and move_input.length() <= 0.15:
+		move_input = Vector2(0.0, -1.0)
+	var can_sprint_now := current_posture == Posture.STANDING and not is_aiming and not is_firing and not is_healing and (move_input.length() > 0.15 or auto_run)
 	is_sprinting = sprint_requested and can_sprint_now
 
 	_process_movement(delta, move_input, jump_pressed, yaw, is_aiming or is_firing, is_sprinting)

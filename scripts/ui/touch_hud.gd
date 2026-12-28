@@ -73,8 +73,6 @@ var _bound_player: PlayerController
 var _match_manager: MatchManager
 var _hitmarker_timer: float = 0.0
 var _damage_flash_timer: float = 0.0
-var _sprint_was_moving: bool = false
-var _sprint_idle_grace: float = 0.0
 var _kill_feed_timer: float = 0.0
 var _match_elapsed: float = 0.0
 var _score: int = 0
@@ -374,19 +372,8 @@ func _process(delta: float) -> void:
 		sprint_button.disabled = not can_sprint
 		if not can_sprint:
 			InputManager.set_touch_sprint(false)
-			_sprint_was_moving = false
 			sprint_button.modulate = Color(0.55, 0.58, 0.62, 0.55)
 		else:
-			if sprint_mode == "toggle" and InputManager.is_sprint_held():
-				if InputManager.get_move_vector().length() > 0.15:
-					_sprint_was_moving = true
-				elif _sprint_was_moving:
-					InputManager.set_touch_sprint(false)
-					_sprint_was_moving = false
-				else:
-					_sprint_idle_grace -= delta
-					if _sprint_idle_grace <= 0.0:
-						InputManager.set_touch_sprint(false)
 			var sprint_active := _bound_player.is_sprinting or (sprint_mode == "toggle" and InputManager.is_sprint_held())
 			if sprint_active:
 				sprint_button.modulate = Color(1.0, 0.34, 0.34, 1.0)
@@ -398,10 +385,7 @@ func _process(delta: float) -> void:
 func _on_sprint_button_down() -> void:
 	var sprint_mode := str(ConfigManager.get_value("controls", "sprint_mode", "toggle")).to_lower()
 	if sprint_mode == "toggle":
-		var next := not InputManager.is_sprint_held()
-		InputManager.set_touch_sprint(next)
-		_sprint_was_moving = InputManager.get_move_vector().length() > 0.15
-		_sprint_idle_grace = 0.65
+		InputManager.set_touch_sprint(not InputManager.is_sprint_held())
 	else:
 		InputManager.set_touch_sprint(true)
 
