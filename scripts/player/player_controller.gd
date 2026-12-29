@@ -754,8 +754,13 @@ func _process_remote_interpolation(delta: float) -> void:
 	if visual_root != null:
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, _net_target_yaw, clampf(16.0 * delta, 0.0, 1.0))
 		var horiz_speed := Vector2(_net_target_vel.x, _net_target_vel.z).length()
+		var vis_fwd := -visual_root.global_transform.basis.z
+		var net_dir_sign := 1.0
+		if horiz_speed > 0.15:
+			net_dir_sign = 1.0 if Vector2(_net_target_vel.x, _net_target_vel.z).normalized().dot(Vector2(vis_fwd.x, vis_fwd.z).normalized()) >= -0.2 else -1.0
 		visual_root.set_posture(_net_posture)
-		visual_root.update_locomotion(delta, horiz_speed, move_speed, _net_on_floor, _net_target_vel.y, _net_is_aiming)
+		visual_root.set_sprint_state(_net_is_sprinting)
+		visual_root.update_locomotion(delta, horiz_speed, move_speed, _net_on_floor, _net_target_vel.y, _net_is_aiming, net_dir_sign)
 
 
 func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, reference_yaw: float, is_aiming: bool, sprinting: bool = false) -> void:
@@ -763,6 +768,8 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 	if grounded and not _was_on_floor:
 		landed.emit()
 		if is_local_controlled():
+			if camera_rig != null:
+				camera_rig.trigger_landing_dip(-velocity.y)
 			AudioManager.play_sfx_3d(FOOTSTEP_SFX, global_position, -6.0, 0.82)
 	_was_on_floor = grounded
 
@@ -807,8 +814,14 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 			var target_angle := atan2(-wish_dir.x, -wish_dir.z)
 			visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_angle, rotation_speed * delta)
 		var horiz_speed := Vector2(velocity.x, velocity.z).length()
-		visual_root.update_locomotion(delta, horiz_speed, move_speed, grounded, velocity.y, is_aiming)
+		var vis_fwd := -visual_root.global_transform.basis.z
+		var crawl_sign := 1.0
+		if horiz_speed > 0.15:
+			crawl_sign = 1.0 if Vector2(velocity.x, velocity.z).normalized().dot(Vector2(vis_fwd.x, vis_fwd.z).normalized()) >= -0.2 else -1.0
+		visual_root.update_locomotion(delta, horiz_speed, move_speed, grounded, velocity.y, is_aiming, crawl_sign)
 		visual_root.set_sprint_state(is_sprinting)
+		if camera_rig != null and is_local_controlled():
+			camera_rig.set_sprinting(is_sprinting)
 		visual_root.set_reload_state(weapon_controller != null and weapon_controller.is_reloading())
 		if _prone_collider != null and current_posture == Posture.PRONE:
 			_prone_collider.rotation.y = visual_root.rotation.y

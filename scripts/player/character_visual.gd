@@ -46,6 +46,11 @@ var _is_sprinting: bool = false
 var _is_reloading_anim: bool = false
 var _sprint_tilt: float = 0.0
 var _reload_tilt: float = 0.0
+var _crawl_phase: float = 0.0
+var _crawl_speed_ratio: float = 0.0
+var _crawl_dir_sign: float = 1.0
+var _sway_time: float = 0.0
+var _move_bob_amount: float = 0.0
 
 
 func _ready() -> void:
@@ -67,6 +72,7 @@ func set_healing(active: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	_sway_time += delta
 	var target_crouch := 1.0 if _posture == 1 else 0.0
 	var target_prone := 1.0 if _posture == 2 else 0.0
 	var t := clampf(12.0 * delta, 0.0, 1.0)
@@ -75,9 +81,10 @@ func _process(delta: float) -> void:
 	_heal_weight = lerpf(_heal_weight, 1.0 if _is_healing else 0.0, t)
 
 	if _model_root != null and not _is_dead:
-		# Prone: model_root has rotation.y = PI (GLB faces +Z), so +1.54 rad around local X lays flat face-DOWN.
-		_model_root.position.y = lerpf(0.0, 0.14, _prone_weight)
-		_model_root.rotation.x = lerpf(0.0, 1.54, _prone_weight)
+		# Prone: model_root has rotation.y = PI (GLB faces +Z), so +1.50 rad around local X lays flat face-DOWN.
+		_model_root.position.y = lerpf(0.0, 0.16, _prone_weight)
+		_model_root.position.x = sin(_crawl_phase) * 0.025 * _crawl_speed_ratio * _prone_weight
+		_model_root.rotation.x = lerpf(0.0, 1.50, _prone_weight)
 
 	_aim_pitch = lerpf(_aim_pitch, _target_aim_pitch, clampf(16.0 * delta, 0.0, 1.0))
 	_recoil_kick = lerpf(_recoil_kick, 0.0, clampf(18.0 * delta, 0.0, 1.0))
@@ -86,9 +93,13 @@ func _process(delta: float) -> void:
 
 	if weapon_socket != null and _hand_anchor != null and not _is_dead and is_inside_tree():
 		var grip_off := WeaponGripRegistryScript.get_character_grip_offset(_active_character_id)
-		weapon_socket.global_position = _hand_anchor.global_position + global_transform.basis * grip_off + global_transform.basis.z * _recoil_kick
+		var sway_damp := 1.0 - _aim_blend * 0.65
+		var bob_amp := (0.004 + _move_bob_amount * 0.012) * sway_damp * (1.0 - _prone_weight * 0.6)
+		var bob_vec := Vector3(sin(_sway_time * 7.5) * bob_amp * 0.5, absf(cos(_sway_time * 7.5)) * bob_amp, 0.0)
+		weapon_socket.global_position = _hand_anchor.global_position + global_transform.basis * (grip_off + bob_vec) + global_transform.basis.z * _recoil_kick
 		var wspec := WeaponGripRegistryScript.get_weapon_spec(_active_weapon_id)
-		var base_rot := Vector3(rad_to_deg(_aim_pitch + _recoil_kick * 1.4), 0.0, 0.0)
+		var idle_sway := Vector3(sin(_sway_time * 1.9) * 0.65, cos(_sway_time * 1.4) * 0.55, 0.0) * sway_damp
+		var base_rot := Vector3(rad_to_deg(_aim_pitch + _recoil_kick * 1.4), 0.0, 0.0) + idle_sway
 		var sprint_rot := (wspec.get("sprint_rot_deg", Vector3.ZERO) as Vector3) * _sprint_tilt
 		var reload_rot := (wspec.get("reload_rot_deg", Vector3.ZERO) as Vector3) * _reload_tilt
 		weapon_socket.rotation_degrees = base_rot + sprint_rot + reload_rot
@@ -482,10 +493,34 @@ func _apply_posture_to_skeleton() -> void:
 		_rotate_bone_skel_axis("RightFoot", Vector3.RIGHT, -0.65 * cw)
 	if _prone_weight > 0.01:
 		var pw := _prone_weight
-		_rotate_bone_skel_axis("UpperChest", Vector3.RIGHT, -0.35 * pw)
-		_rotate_bone_skel_axis("Head", Vector3.RIGHT, -0.65 * pw)
-		_rotate_bone_skel_axis("LeftUpperArm", Vector3.RIGHT, -0.80 * pw)
-		_rotate_bone_skel_axis("RightUpperArm", Vector3.RIGHT, -0.80 * pw)
+		var cr := _crawl_speed_ratio
+		var ca := cr * pw
+		var s := sin(_crawl_phase)
+		var c := cos(_crawl_phase)
+		_rotate_bone_skel_axis("Hips", Vector3.FORWARD, s * 0.08 * ca)
+		_rotate_bone_skel_axis("Spine", Vector3.RIGHT, -0.14 * pw)
+		_rotate_bone_skel_axis("Spine", Vector3.UP, s * 0.07 * ca)
+		_rotate_bone_skel_axis("UpperChest", Vector3.RIGHT, -0.24 * pw)
+		_rotate_bone_skel_axis("UpperChest", Vector3.UP, -s * 0.08 * ca)
+		_rotate_bone_skel_axis("Head", Vector3.RIGHT, -0.48 * pw)
+
+		# Alternating ground-plane arm crawl (elbows forward & outward, no swimming)
+		_rotate_bone_skel_axis("LeftUpperArm", Vector3.RIGHT, (-1.02 - s * 0.38 * cr) * pw)
+		_rotate_bone_skel_axis("LeftUpperArm", Vector3.UP, (-0.36 - c * 0.16 * cr) * pw)
+		_rotate_bone_skel_axis("LeftLowerArm", Vector3.RIGHT, (-1.12 + s * 0.32 * cr) * pw)
+		_rotate_bone_skel_axis("RightUpperArm", Vector3.RIGHT, (-0.94 + s * 0.34 * cr) * pw)
+		_rotate_bone_skel_axis("RightUpperArm", Vector3.UP, (0.30 - c * 0.14 * cr) * pw)
+		_rotate_bone_skel_axis("RightLowerArm", Vector3.RIGHT, (-1.08 - s * 0.28 * cr) * pw)
+
+		# Ground-contact contralateral knee-drive (outward hip splay along ground)
+		var r_drive := maxf(0.0, s) * cr
+		var l_drive := maxf(0.0, -s) * cr
+		_rotate_bone_skel_axis("RightUpperLeg", Vector3.FORWARD, (0.12 + r_drive * 0.38) * pw)
+		_rotate_bone_skel_axis("RightUpperLeg", Vector3.RIGHT, (-r_drive * 0.50) * pw)
+		_rotate_bone_skel_axis("RightLowerLeg", Vector3.RIGHT, (r_drive * 0.72) * pw)
+		_rotate_bone_skel_axis("LeftUpperLeg", Vector3.FORWARD, (-0.12 - l_drive * 0.38) * pw)
+		_rotate_bone_skel_axis("LeftUpperLeg", Vector3.RIGHT, (-l_drive * 0.50) * pw)
+		_rotate_bone_skel_axis("LeftLowerLeg", Vector3.RIGHT, (l_drive * 0.72) * pw)
 	if _heal_weight > 0.01:
 		var hw := _heal_weight
 		_rotate_bone_skel_axis("LeftUpperArm", Vector3.RIGHT, -0.65 * hw)
@@ -508,7 +543,7 @@ func set_reload_state(reloading: bool) -> void:
 
 
 func _align_support_hand() -> void:
-	if _skeleton == null or weapon_socket == null or _is_dead or _heal_weight > 0.1 or _sprint_tilt > 0.35 or _reload_tilt > 0.35 or _aim_blend < 0.05:
+	if _skeleton == null or weapon_socket == null or _is_dead or _heal_weight > 0.1 or _sprint_tilt > 0.35 or _reload_tilt > 0.35 or _prone_weight > 0.35 or _aim_blend < 0.05:
 		return
 	var wspec := WeaponGripRegistryScript.get_weapon_spec(_active_weapon_id)
 	if not bool(wspec.get("two_handed", true)):
@@ -543,12 +578,21 @@ func _rotate_bone_skel_axis(bname: String, skel_axis: Vector3, angle: float) -> 
 	_skeleton.set_bone_pose_rotation(idx, q * Quaternion(local_axis, angle))
 
 
-func update_locomotion(delta: float, horiz_speed: float, max_speed: float, on_floor: bool, vertical_vel: float, is_aiming: bool) -> void:
+func update_locomotion(delta: float, horiz_speed: float, max_speed: float, on_floor: bool, vertical_vel: float, is_aiming: bool, crawl_dir_sign: float = 1.0) -> void:
 	if _anim_tree == null or _state_machine == null or _is_dead:
 		return
 
-	var target_blend := clampf(horiz_speed / maxf(0.1, max_speed), 0.0, 1.0)
-	_locomotion_blend = lerpf(_locomotion_blend, target_blend, clampf(move_blend_speed * delta, 0.0, 1.0))
+	_move_bob_amount = clampf(horiz_speed / maxf(0.1, max_speed), 0.0, 1.0)
+	var is_prone_pose := _posture == 2 or _prone_weight > 0.35
+	if is_prone_pose:
+		_locomotion_blend = lerpf(_locomotion_blend, 0.0, clampf(14.0 * delta, 0.0, 1.0))
+		_crawl_speed_ratio = lerpf(_crawl_speed_ratio, clampf(horiz_speed / 2.2, 0.0, 1.0), clampf(10.0 * delta, 0.0, 1.0))
+		_crawl_dir_sign = lerpf(_crawl_dir_sign, clampf(crawl_dir_sign, -1.0, 1.0), clampf(12.0 * delta, 0.0, 1.0))
+		if horiz_speed > 0.12:
+			_crawl_phase = fmod(_crawl_phase + delta * (2.6 + horiz_speed * 2.8) * _crawl_dir_sign, TAU)
+	else:
+		_crawl_speed_ratio = lerpf(_crawl_speed_ratio, 0.0, clampf(10.0 * delta, 0.0, 1.0))
+		_locomotion_blend = lerpf(_locomotion_blend, _move_bob_amount, clampf(move_blend_speed * delta, 0.0, 1.0))
 	_anim_tree.set("parameters/BaseSM/Locomotion/blend_position", _locomotion_blend)
 
 	_aim_blend = lerpf(_aim_blend, 1.0 if is_aiming else 0.0, clampf(12.0 * delta, 0.0, 1.0))
@@ -595,6 +639,9 @@ func reset_alive() -> void:
 	_posture = 0
 	_crouch_weight = 0.0
 	_prone_weight = 0.0
+	_crawl_phase = 0.0
+	_crawl_speed_ratio = 0.0
+	_crawl_dir_sign = 1.0
 	_is_healing = false
 	_heal_weight = 0.0
 	_locomotion_blend = 0.0

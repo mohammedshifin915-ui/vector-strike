@@ -20,6 +20,17 @@ var _current_height: float = 1.5
 var _recoil_pitch_offset: float = 0.0
 var _recoil_yaw_offset: float = 0.0
 var _recoil_recovery: float = 10.0
+var _landing_dip: float = 0.0
+var _is_sprinting: bool = false
+
+
+func set_sprinting(sprinting: bool) -> void:
+	_is_sprinting = sprinting
+
+
+func trigger_landing_dip(impact_speed: float) -> void:
+	if impact_speed > 3.0:
+		_landing_dip = clampf((impact_speed - 3.0) * 0.014, 0.02, 0.11)
 
 
 func set_target_height(h: float) -> void:
@@ -60,10 +71,11 @@ func _process(delta: float) -> void:
 	if not _is_active or GameStateManager.is_dedicated_server:
 		return
 
+	_landing_dip = lerpf(_landing_dip, 0.0, clampf(14.0 * delta, 0.0, 1.0))
 	_current_height = lerpf(_current_height, _target_height, clampf(10.0 * delta, 0.0, 1.0))
 	var parent_node := get_parent() as Node3D
 	if parent_node != null:
-		var target_pos := parent_node.global_position + Vector3(0.0, _current_height, 0.0)
+		var target_pos := parent_node.global_position + Vector3(0.0, _current_height - _landing_dip, 0.0)
 		global_position = global_position.lerp(target_pos, clampf(follow_smoothness * delta, 0.0, 1.0))
 
 	var look_delta := InputManager.consume_look_delta()
@@ -95,7 +107,7 @@ func _process(delta: float) -> void:
 	_recoil_yaw_offset = lerpf(_recoil_yaw_offset, 0.0, rec_t)
 
 	if camera != null:
-		var target_fov := base_fov
+		var target_fov := base_fov + (4.5 if _is_sprinting else 0.0)
 		if is_aiming:
 			target_fov = 36.0 if _get_active_weapon_id() == "sniper_vanguard" else (44.0 if is_scoped else aim_fov)
 		camera.fov = lerpf(camera.fov, target_fov, clampf(fov_lerp_speed * delta, 0.0, 1.0))
