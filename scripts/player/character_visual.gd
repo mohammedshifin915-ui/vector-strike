@@ -12,6 +12,12 @@ const UPPER_BODY_BONES := [
 	"LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
 	"RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
 ]
+const PRONE_BONES := [
+	"Hips", "Spine", "Chest", "UpperChest", "Neck", "Head",
+	"LeftShoulder", "RightShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+	"RightUpperArm", "RightLowerArm", "RightHand",
+	"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot",
+]
 
 @export var model_scene: PackedScene
 @export var move_blend_speed: float = 10.0
@@ -495,11 +501,8 @@ func _apply_posture_to_skeleton() -> void:
 		_rotate_bone_skel_axis("RightFoot", Vector3.RIGHT, -0.65 * cw)
 	if _prone_weight > 0.01:
 		var pw := _prone_weight
-		# Neutralize standing Idle/Aim torso yaw & limb asymmetries by slerping toward symmetrical rest pose.
-		for bname: String in ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head",
-				"LeftShoulder", "RightShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
-				"RightUpperArm", "RightLowerArm", "RightHand",
-				"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]:
+		# Neutralize standing Idle/Aim torso yaw & T-pose/limb asymmetries by slerping toward rest pose.
+		for bname: String in PRONE_BONES:
 			if _bone_indices.has(bname):
 				var bi: int = _bone_indices[bname]
 				var rest_q := _skeleton.get_bone_rest(bi).basis.get_rotation_quaternion()
@@ -510,7 +513,7 @@ func _apply_posture_to_skeleton() -> void:
 		var ca := cr * pw
 		var s := sin(_crawl_phase)
 		var c := cos(_crawl_phase)
-		# Keep Vector3.UP rotations at zero while prone (UP becomes roll axis when lying flat).
+		# Keep Vector3.UP rotations at zero on torso while prone (UP becomes roll axis when lying flat).
 		_rotate_bone_skel_axis("Hips", Vector3.FORWARD, s * 0.035 * ca)
 		_rotate_bone_skel_axis("Spine", Vector3.RIGHT, -0.08 * pw)
 		_rotate_bone_skel_axis("Spine", Vector3.FORWARD, -s * 0.03 * ca)
@@ -519,13 +522,22 @@ func _apply_posture_to_skeleton() -> void:
 		_rotate_bone_skel_axis("Neck", Vector3.RIGHT, -0.14 * pw)
 		_rotate_bone_skel_axis("Head", Vector3.RIGHT, -0.30 * pw)
 
-		# Alternating ground-plane arm crawl (elbows & forearms tucked forward along ground)
-		_rotate_bone_skel_axis("LeftUpperArm", Vector3.RIGHT, (-1.28 - s * 0.30 * cr) * pw)
-		_rotate_bone_skel_axis("LeftUpperArm", Vector3.FORWARD, (0.20 + c * 0.06 * cr) * pw)
-		_rotate_bone_skel_axis("LeftLowerArm", Vector3.RIGHT, (-1.10 + s * 0.24 * cr) * pw)
-		_rotate_bone_skel_axis("RightUpperArm", Vector3.RIGHT, (-1.28 + s * 0.30 * cr) * pw)
-		_rotate_bone_skel_axis("RightUpperArm", Vector3.FORWARD, (-0.20 + c * 0.06 * cr) * pw)
-		_rotate_bone_skel_axis("RightLowerArm", Vector3.RIGHT, (-1.10 - s * 0.24 * cr) * pw)
+		# In T-pose rest, LeftUpperArm points +X and RightUpperArm points -X.
+		# 1. Rotate around Vector3.FORWARD (-Z) to swing arms from sideways (+-X) FORWARD toward +Y (headward).
+		# 2. Rotate around Vector3.RIGHT (+X) to pitch those forward-pointing arms DOWNWARD toward +Z (the ground).
+		var l_reach := s * cr
+		var r_reach := -s * cr
+		_rotate_bone_skel_axis("LeftShoulder", Vector3.FORWARD, (-0.18 - l_reach * 0.12) * pw)
+		_rotate_bone_skel_axis("LeftUpperArm", Vector3.FORWARD, (-0.94 - l_reach * 0.36) * pw)
+		_rotate_bone_skel_axis("LeftUpperArm", Vector3.RIGHT, (0.42 + maxf(0.0, l_reach) * 0.12) * pw)
+		_rotate_bone_skel_axis("LeftLowerArm", Vector3.FORWARD, (-0.70 + l_reach * 0.35) * pw)
+		_rotate_bone_skel_axis("LeftLowerArm", Vector3.RIGHT, (0.22) * pw)
+
+		_rotate_bone_skel_axis("RightShoulder", Vector3.FORWARD, (0.18 + r_reach * 0.12) * pw)
+		_rotate_bone_skel_axis("RightUpperArm", Vector3.FORWARD, (0.94 + r_reach * 0.36) * pw)
+		_rotate_bone_skel_axis("RightUpperArm", Vector3.RIGHT, (0.42 + maxf(0.0, r_reach) * 0.12) * pw)
+		_rotate_bone_skel_axis("RightLowerArm", Vector3.FORWARD, (0.70 - r_reach * 0.35) * pw)
+		_rotate_bone_skel_axis("RightLowerArm", Vector3.RIGHT, (0.22) * pw)
 
 		# Ground-contact contralateral knee-drive (low hip splay along ground, shins & boots above floor)
 		var r_drive := maxf(0.0, s) * cr
