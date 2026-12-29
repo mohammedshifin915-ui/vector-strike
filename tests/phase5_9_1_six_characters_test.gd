@@ -48,8 +48,9 @@ func _ready() -> void:
 
 		_assert(cv._skeleton != null and cv._skeleton.get_bone_count() == 53, "%s: expected 53 bones" % cid)
 		var expected_bones := [
-			"Hips", "Spine", "Chest", "UpperChest", "Head",
-			"LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm",
+			"Hips", "Spine", "Chest", "UpperChest", "Neck", "Head",
+			"LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+			"RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
 			"LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
 			"RightUpperLeg", "RightLowerLeg", "RightFoot",
 		]

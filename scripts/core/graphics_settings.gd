@@ -40,39 +40,59 @@ const PRESETS := {
 
 const MAP_ENV_PROFILES := {
 	"arena_01": {
-		"sun_color": Color(1.0, 0.94, 0.82),
-		"sun_energy": 1.15,
+		"sun_color": Color(1.0, 0.93, 0.80),
+		"sun_energy": 1.22,
+		"ambient_color": Color(0.72, 0.80, 0.92),
+		"ambient_energy": 0.46,
+		"sky_contrib": 0.60,
 		"fog_color": Color(0.84, 0.78, 0.68),
 		"fog_density": 0.0022,
 		"exposure": 0.94,
+		"tonemap_white": 1.32,
 	},
 	"arena_02": {
-		"sun_color": Color(0.88, 0.94, 1.0),
-		"sun_energy": 1.05,
-		"fog_color": Color(0.76, 0.84, 0.94),
+		"sun_color": Color(0.94, 0.97, 1.0),
+		"sun_energy": 1.12,
+		"ambient_color": Color(0.72, 0.82, 0.95),
+		"ambient_energy": 0.48,
+		"sky_contrib": 0.64,
+		"fog_color": Color(0.78, 0.85, 0.94),
 		"fog_density": 0.0025,
-		"exposure": 0.90,
+		"exposure": 0.91,
+		"tonemap_white": 1.35,
 	},
 	"arena_03": {
-		"sun_color": Color(0.96, 0.96, 0.98),
-		"sun_energy": 1.12,
-		"fog_color": Color(0.70, 0.75, 0.82),
+		"sun_color": Color(1.0, 0.97, 0.92),
+		"sun_energy": 1.18,
+		"ambient_color": Color(0.74, 0.80, 0.90),
+		"ambient_energy": 0.50,
+		"sky_contrib": 0.58,
+		"fog_color": Color(0.73, 0.78, 0.85),
 		"fog_density": 0.0022,
 		"exposure": 0.95,
+		"tonemap_white": 1.32,
 	},
 	"arena_04": {
-		"sun_color": Color(0.98, 0.95, 0.88),
-		"sun_energy": 1.12,
-		"fog_color": Color(0.68, 0.73, 0.76),
+		"sun_color": Color(1.0, 0.95, 0.86),
+		"sun_energy": 1.18,
+		"ambient_color": Color(0.70, 0.77, 0.85),
+		"ambient_energy": 0.50,
+		"sky_contrib": 0.58,
+		"fog_color": Color(0.70, 0.75, 0.80),
 		"fog_density": 0.0020,
 		"exposure": 0.94,
+		"tonemap_white": 1.32,
 	},
 	"arena_05": {
-		"sun_color": Color(1.0, 0.97, 0.88),
-		"sun_energy": 1.15,
-		"fog_color": Color(0.62, 0.78, 0.72),
+		"sun_color": Color(1.0, 0.96, 0.85),
+		"sun_energy": 1.20,
+		"ambient_color": Color(0.56, 0.68, 0.56),
+		"ambient_energy": 0.56,
+		"sky_contrib": 0.54,
+		"fog_color": Color(0.64, 0.78, 0.72),
 		"fog_density": 0.0018,
 		"exposure": 0.95,
+		"tonemap_white": 1.30,
 	},
 }
 
@@ -232,13 +252,19 @@ func _apply_map_nodes_recursive(node: Node, cfg: Dictionary, profile: Dictionary
 				env.glow_hdr_threshold = 1.18
 			if not profile.is_empty():
 				env.fog_light_color = profile["fog_color"] as Color
+				env.fog_sun_scatter = 0.16
+				env.fog_sky_affect = 0.08
 				env.tonemap_exposure = float(profile["exposure"])
+				env.tonemap_white = float(profile.get("tonemap_white", 1.32))
+				env.ambient_light_color = profile.get("ambient_color", Color(0.74, 0.80, 0.88)) as Color
+				env.ambient_light_energy = float(profile.get("ambient_energy", 0.48))
+				var base_contrib := float(profile.get("sky_contrib", 0.58))
 				if preset_key == "low":
-					env.ambient_light_sky_contribution = 0.42
+					env.ambient_light_sky_contribution = maxf(0.40, base_contrib - 0.14)
 				elif preset_key == "high":
-					env.ambient_light_sky_contribution = 0.68
+					env.ambient_light_sky_contribution = minf(0.70, base_contrib + 0.08)
 				else:
-					env.ambient_light_sky_contribution = 0.58
+					env.ambient_light_sky_contribution = base_contrib
 	elif node is DirectionalLight3D and not profile.is_empty():
 		var dl := node as DirectionalLight3D
 		dl.light_color = profile["sun_color"] as Color
@@ -257,6 +283,10 @@ func _apply_shadows_recursive(node: Node, active: bool, shadow_quality: String) 
 		var dl := node as DirectionalLight3D
 		dl.shadow_enabled = active
 		if active:
+			dl.shadow_bias = 0.025
+			dl.shadow_normal_bias = 0.85
+			dl.directional_shadow_fade_start = 0.82
+			dl.directional_shadow_max_distance = 115.0 if shadow_quality == "high" else 92.0
 			dl.directional_shadow_mode = (
 				DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 				if shadow_quality == "high"

@@ -81,10 +81,10 @@ func _process(delta: float) -> void:
 	_heal_weight = lerpf(_heal_weight, 1.0 if _is_healing else 0.0, t)
 
 	if _model_root != null and not _is_dead:
-		# Prone: model_root has rotation.y = PI (GLB faces +Z), so +1.50 rad around local X lays flat face-DOWN.
-		_model_root.position.y = lerpf(0.0, 0.16, _prone_weight)
-		_model_root.position.x = sin(_crawl_phase) * 0.025 * _crawl_speed_ratio * _prone_weight
-		_model_root.rotation.x = lerpf(0.0, 1.50, _prone_weight)
+		# Prone: model_root has rotation.y = PI (GLB faces +Z), so +1.52 rad around local X lays flat face-DOWN.
+		_model_root.position.y = lerpf(0.0, 0.15, _prone_weight)
+		_model_root.position.x = 0.0
+		_model_root.rotation.x = lerpf(0.0, 1.52, _prone_weight)
 
 	_aim_pitch = lerpf(_aim_pitch, _target_aim_pitch, clampf(16.0 * delta, 0.0, 1.0))
 	_recoil_kick = lerpf(_recoil_kick, 0.0, clampf(18.0 * delta, 0.0, 1.0))
@@ -134,7 +134,9 @@ func _cache_bone_indices() -> void:
 	_bone_indices.clear()
 	if _skeleton == null:
 		return
-	for bname: String in ["Hips", "Spine", "Chest", "UpperChest", "Head", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm",
+	for bname: String in ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head",
+			"LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+			"RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
 			"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]:
 		var idx := _skeleton.find_bone(bname)
 		if idx != -1:
@@ -493,34 +495,49 @@ func _apply_posture_to_skeleton() -> void:
 		_rotate_bone_skel_axis("RightFoot", Vector3.RIGHT, -0.65 * cw)
 	if _prone_weight > 0.01:
 		var pw := _prone_weight
+		# Neutralize standing Idle/Aim torso yaw & limb asymmetries by slerping toward symmetrical rest pose.
+		for bname: String in ["Hips", "Spine", "Chest", "UpperChest", "Neck", "Head",
+				"LeftShoulder", "RightShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+				"RightUpperArm", "RightLowerArm", "RightHand",
+				"LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot"]:
+			if _bone_indices.has(bname):
+				var bi: int = _bone_indices[bname]
+				var rest_q := _skeleton.get_bone_rest(bi).basis.get_rotation_quaternion()
+				var cur_q := _skeleton.get_bone_pose_rotation(bi)
+				_skeleton.set_bone_pose_rotation(bi, cur_q.slerp(rest_q, pw))
+
 		var cr := _crawl_speed_ratio
 		var ca := cr * pw
 		var s := sin(_crawl_phase)
 		var c := cos(_crawl_phase)
-		_rotate_bone_skel_axis("Hips", Vector3.FORWARD, s * 0.08 * ca)
-		_rotate_bone_skel_axis("Spine", Vector3.RIGHT, -0.14 * pw)
-		_rotate_bone_skel_axis("Spine", Vector3.UP, s * 0.07 * ca)
-		_rotate_bone_skel_axis("UpperChest", Vector3.RIGHT, -0.24 * pw)
-		_rotate_bone_skel_axis("UpperChest", Vector3.UP, -s * 0.08 * ca)
-		_rotate_bone_skel_axis("Head", Vector3.RIGHT, -0.48 * pw)
+		# Keep Vector3.UP rotations at zero while prone (UP becomes roll axis when lying flat).
+		_rotate_bone_skel_axis("Hips", Vector3.FORWARD, s * 0.035 * ca)
+		_rotate_bone_skel_axis("Spine", Vector3.RIGHT, -0.08 * pw)
+		_rotate_bone_skel_axis("Spine", Vector3.FORWARD, -s * 0.03 * ca)
+		_rotate_bone_skel_axis("UpperChest", Vector3.RIGHT, -0.12 * pw)
+		_rotate_bone_skel_axis("UpperChest", Vector3.FORWARD, s * 0.04 * ca)
+		_rotate_bone_skel_axis("Neck", Vector3.RIGHT, -0.14 * pw)
+		_rotate_bone_skel_axis("Head", Vector3.RIGHT, -0.30 * pw)
 
-		# Alternating ground-plane arm crawl (elbows forward & outward, no swimming)
-		_rotate_bone_skel_axis("LeftUpperArm", Vector3.RIGHT, (-1.02 - s * 0.38 * cr) * pw)
-		_rotate_bone_skel_axis("LeftUpperArm", Vector3.UP, (-0.36 - c * 0.16 * cr) * pw)
-		_rotate_bone_skel_axis("LeftLowerArm", Vector3.RIGHT, (-1.12 + s * 0.32 * cr) * pw)
-		_rotate_bone_skel_axis("RightUpperArm", Vector3.RIGHT, (-0.94 + s * 0.34 * cr) * pw)
-		_rotate_bone_skel_axis("RightUpperArm", Vector3.UP, (0.30 - c * 0.14 * cr) * pw)
-		_rotate_bone_skel_axis("RightLowerArm", Vector3.RIGHT, (-1.08 - s * 0.28 * cr) * pw)
+		# Alternating ground-plane arm crawl (elbows & forearms tucked forward along ground)
+		_rotate_bone_skel_axis("LeftUpperArm", Vector3.RIGHT, (-1.28 - s * 0.30 * cr) * pw)
+		_rotate_bone_skel_axis("LeftUpperArm", Vector3.FORWARD, (0.20 + c * 0.06 * cr) * pw)
+		_rotate_bone_skel_axis("LeftLowerArm", Vector3.RIGHT, (-1.10 + s * 0.24 * cr) * pw)
+		_rotate_bone_skel_axis("RightUpperArm", Vector3.RIGHT, (-1.28 + s * 0.30 * cr) * pw)
+		_rotate_bone_skel_axis("RightUpperArm", Vector3.FORWARD, (-0.20 + c * 0.06 * cr) * pw)
+		_rotate_bone_skel_axis("RightLowerArm", Vector3.RIGHT, (-1.10 - s * 0.24 * cr) * pw)
 
-		# Ground-contact contralateral knee-drive (outward hip splay along ground)
+		# Ground-contact contralateral knee-drive (low hip splay along ground, shins & boots above floor)
 		var r_drive := maxf(0.0, s) * cr
 		var l_drive := maxf(0.0, -s) * cr
-		_rotate_bone_skel_axis("RightUpperLeg", Vector3.FORWARD, (0.12 + r_drive * 0.38) * pw)
-		_rotate_bone_skel_axis("RightUpperLeg", Vector3.RIGHT, (-r_drive * 0.50) * pw)
-		_rotate_bone_skel_axis("RightLowerLeg", Vector3.RIGHT, (r_drive * 0.72) * pw)
-		_rotate_bone_skel_axis("LeftUpperLeg", Vector3.FORWARD, (-0.12 - l_drive * 0.38) * pw)
-		_rotate_bone_skel_axis("LeftUpperLeg", Vector3.RIGHT, (-l_drive * 0.50) * pw)
-		_rotate_bone_skel_axis("LeftLowerLeg", Vector3.RIGHT, (l_drive * 0.72) * pw)
+		_rotate_bone_skel_axis("RightUpperLeg", Vector3.FORWARD, (0.08 + r_drive * 0.24) * pw)
+		_rotate_bone_skel_axis("RightUpperLeg", Vector3.RIGHT, (-r_drive * 0.22) * pw)
+		_rotate_bone_skel_axis("RightLowerLeg", Vector3.RIGHT, (-0.06 + r_drive * 0.24) * pw)
+		_rotate_bone_skel_axis("RightFoot", Vector3.RIGHT, 0.30 * pw)
+		_rotate_bone_skel_axis("LeftUpperLeg", Vector3.FORWARD, (-0.08 - l_drive * 0.24) * pw)
+		_rotate_bone_skel_axis("LeftUpperLeg", Vector3.RIGHT, (-l_drive * 0.22) * pw)
+		_rotate_bone_skel_axis("LeftLowerLeg", Vector3.RIGHT, (-0.06 + l_drive * 0.24) * pw)
+		_rotate_bone_skel_axis("LeftFoot", Vector3.RIGHT, 0.30 * pw)
 	if _heal_weight > 0.01:
 		var hw := _heal_weight
 		_rotate_bone_skel_axis("LeftUpperArm", Vector3.RIGHT, -0.65 * hw)
@@ -595,7 +612,7 @@ func update_locomotion(delta: float, horiz_speed: float, max_speed: float, on_fl
 		_locomotion_blend = lerpf(_locomotion_blend, _move_bob_amount, clampf(move_blend_speed * delta, 0.0, 1.0))
 	_anim_tree.set("parameters/BaseSM/Locomotion/blend_position", _locomotion_blend)
 
-	_aim_blend = lerpf(_aim_blend, 1.0 if is_aiming else 0.0, clampf(12.0 * delta, 0.0, 1.0))
+	_aim_blend = lerpf(_aim_blend, 0.0 if is_prone_pose else (1.0 if is_aiming else 0.0), clampf(14.0 * delta, 0.0, 1.0))
 	_anim_tree.set("parameters/AimBlend/blend_amount", _aim_blend)
 
 	var current := _state_machine.get_current_node()
