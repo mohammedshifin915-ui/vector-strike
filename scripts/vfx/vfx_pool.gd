@@ -19,7 +19,11 @@ var _burst_cursor: int = 0
 var _ring_pool: Array[MeshInstance3D] = []
 var _ring_cursor: int = 0
 
+var _flash_pool: Array[MeshInstance3D] = []
+var _flash_cursor: int = 0
+
 var _particle_ratio: float = 0.7
+var _map_id: String = "arena_01"
 
 
 func _ready() -> void:
@@ -28,6 +32,9 @@ func _ready() -> void:
 	var preset := GraphicsSettings.get_configured_preset()
 	var cfg: Dictionary = GraphicsSettings.PRESETS.get(preset, {})
 	_particle_ratio = float(cfg.get("particle_ratio", 0.7))
+	var p := get_parent()
+	if p != null and "map_id" in p:
+		_map_id = str(p.get("map_id"))
 	_build_pools()
 
 
@@ -59,6 +66,24 @@ func _build_pools() -> void:
 		b.gravity = Vector3(0.0, 1.8, 0.0)
 		add_child(b)
 		_burst_pool.append(b)
+
+	var flash_mesh := SphereMesh.new()
+	flash_mesh.radius = 0.08
+	flash_mesh.height = 0.16
+	flash_mesh.radial_segments = 6
+	flash_mesh.rings = 3
+	for _i in range(IMPACT_POOL_SIZE):
+		var fl := MeshInstance3D.new()
+		fl.mesh = flash_mesh
+		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fmat.albedo_color = Color(1.0, 0.85, 0.4, 0.9)
+		fl.material_override = fmat
+		fl.visible = false
+		add_child(fl)
+		_flash_pool.append(fl)
 
 	var ring_mesh := TorusMesh.new()
 	ring_mesh.inner_radius = 0.28
@@ -133,6 +158,7 @@ func spawn_bullet_impact(pos: Vector3, normal: Vector3 = Vector3.UP, surface_typ
 	_impact_cursor = (_impact_cursor + 1) % _impact_pool.size()
 	p.global_position = pos + normal * 0.03
 	p.direction = normal.normalized() if normal.length_squared() > 0.01 else Vector3.UP
+	var ground_col := _get_ground_tint()
 	match surface_type:
 		"metal":
 			p.color = Color(1.0, 0.78, 0.25)
@@ -143,7 +169,7 @@ func spawn_bullet_impact(pos: Vector3, normal: Vector3 = Vector3.UP, surface_typ
 			p.initial_velocity_min = 2.4
 			p.initial_velocity_max = 5.0
 		"ground":
-			p.color = Color(0.74, 0.66, 0.50)
+			p.color = ground_col
 			p.initial_velocity_min = 2.0
 			p.initial_velocity_max = 4.5
 		_:
@@ -152,6 +178,37 @@ func spawn_bullet_impact(pos: Vector3, normal: Vector3 = Vector3.UP, surface_typ
 			p.initial_velocity_max = 5.8
 	p.restart()
 	p.emitting = true
+	_spawn_impact_flash(pos + normal * 0.03, p.color if surface_type != "metal" else Color(1.0, 0.92, 0.55))
+
+
+func _get_ground_tint() -> Color:
+	match _map_id:
+		"arena_02":
+			return Color(0.90, 0.95, 1.0)
+		"arena_05":
+			return Color(0.46, 0.56, 0.34)
+		"arena_03":
+			return Color(0.68, 0.70, 0.72)
+		_:
+			return Color(0.80, 0.70, 0.52)
+
+
+func _spawn_impact_flash(pos: Vector3, col: Color) -> void:
+	if _flash_pool.is_empty():
+		return
+	var fl := _flash_pool[_flash_cursor]
+	_flash_cursor = (_flash_cursor + 1) % _flash_pool.size()
+	fl.global_position = pos
+	fl.scale = Vector3.ONE
+	fl.visible = true
+	var mat := fl.material_override as StandardMaterial3D
+	if mat != null:
+		mat.albedo_color = Color(col.r, col.g, col.b, 0.92)
+		var tw := fl.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(fl, "scale", Vector3.ONE * 0.15, 0.11)
+		tw.tween_property(mat, "albedo_color:a", 0.0, 0.11)
+		tw.chain().tween_callback(func(): fl.visible = false)
 
 
 func spawn_footstep_dust(pos: Vector3, is_sprint: bool = false, is_landing: bool = false) -> void:
@@ -161,7 +218,8 @@ func spawn_footstep_dust(pos: Vector3, is_sprint: bool = false, is_landing: bool
 	_dust_cursor = (_dust_cursor + 1) % _dust_pool.size()
 	d.global_position = pos + Vector3(0.0, 0.08, 0.0)
 	d.direction = Vector3.UP
-	d.color = Color(0.78, 0.74, 0.66, 0.55)
+	var gt := _get_ground_tint()
+	d.color = Color(gt.r, gt.g, gt.b, 0.58)
 	if is_landing:
 		d.scale_amount_min = 0.85
 		d.scale_amount_max = 1.45

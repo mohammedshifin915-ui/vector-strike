@@ -20,6 +20,7 @@ const SCENE_TREE_PALM_LOD := preload("res://assets/models/jungle_ruins/tree_palm
 
 var _water_mat: StandardMaterial3D
 var _mist_particles: GPUParticles3D
+var _leaf_particles: CPUParticles3D
 var _foliage_nodes: Array[MultiMeshInstance3D] = []
 var _high_detail_trees: Array[Node3D] = []
 var _lod_trees: Array[Node3D] = []
@@ -39,6 +40,7 @@ func _ready() -> void:
 	_build_vines_multimesh()
 	_build_outer_jungle_canopy()
 	_build_river_mist()
+	_build_leaf_particles()
 	_index_tree_lods()
 
 	if ConfigManager.config_changed.is_connected(_on_config_changed) == false:
@@ -98,6 +100,9 @@ func apply_preset_lod(preset_key: String) -> void:
 	if _mist_particles != null:
 		_mist_particles.visible = (key != "low")
 		_mist_particles.amount_ratio = 0.65 if key == "medium" else 1.0
+	if _leaf_particles != null:
+		_leaf_particles.visible = (key != "low")
+		_leaf_particles.emitting = (key != "low")
 
 
 func _bind_water_material() -> void:
@@ -342,6 +347,35 @@ func _build_river_mist() -> void:
 	_mist_particles.draw_pass_1 = quad
 	_mist_particles.visibility_range_end = 90.0
 	add_child(_mist_particles)
+
+
+func _build_leaf_particles() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var leaves := CPUParticles3D.new()
+	leaves.name = "JungleFallingLeaves"
+	leaves.amount = 18
+	leaves.lifetime = 4.2
+	leaves.preprocess = 1.5
+	leaves.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	leaves.emission_box_extents = Vector3(26.0, 4.0, 26.0)
+	leaves.direction = Vector3(0.35, -1.0, 0.2).normalized()
+	leaves.spread = 22.0
+	leaves.initial_velocity_min = 0.8
+	leaves.initial_velocity_max = 1.8
+	leaves.gravity = Vector3(0.0, -0.35, 0.0)
+	leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var leaf_mesh := QuadMesh.new()
+	leaf_mesh.size = Vector2(0.18, 0.10)
+	leaves.mesh = leaf_mesh
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(0.28, 0.56, 0.22, 0.85)
+	leaves.material_override = mat
+	leaves.position = Vector3(0.0, 9.0, 0.0)
+	add_child(leaves)
+	_leaf_particles = leaves
 
 
 func _index_tree_lods() -> void:

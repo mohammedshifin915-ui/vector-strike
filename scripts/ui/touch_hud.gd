@@ -172,6 +172,7 @@ func _ready() -> void:
 		death_overlay.visible = false
 	if scoreboard_overlay != null:
 		scoreboard_overlay.visible = false
+		scoreboard_overlay.gui_input.connect(_on_scoreboard_gui_input)
 	if play_again_button != null:
 		play_again_button.pressed.connect(_on_restart_pressed)
 	if holo_war_room_button != null:
@@ -330,16 +331,22 @@ func _process(delta: float) -> void:
 			var rem := int(ceilf(_match_manager.time_remaining))
 			if match_timer_label != null:
 				match_timer_label.text = "%02d:%02d" % [rem / 60, rem % 60]
+				match_timer_label.modulate = Color(1.0, 0.42, 0.30) if rem <= 10 else Color.WHITE
 		else:
 			_match_elapsed += delta
 			if match_timer_label != null:
 				var mins := int(_match_elapsed) / 60
 				var secs := int(_match_elapsed) % 60
 				match_timer_label.text = "%02d:%02d" % [mins, secs]
+				match_timer_label.modulate = Color.WHITE
+	if _reticle_bloom > 0.0 and reticle != null:
+		_reticle_bloom = maxf(0.0, _reticle_bloom - delta * 2.8)
+		reticle.scale = Vector2.ONE * (1.0 + _reticle_bloom)
 	if _hitmarker_timer > 0.0:
 		_hitmarker_timer -= delta
 		if hitmarker != null:
-			var hm_s := 1.0 + clampf(_hitmarker_timer * 2.0, 0.0, 0.35)
+			var peak := 0.65 if _hitmarker_killed else 0.38
+			var hm_s := 1.0 + clampf(_hitmarker_timer * 2.6, 0.0, peak)
 			hitmarker.scale = Vector2(hm_s, hm_s)
 			if _hitmarker_timer <= 0.0:
 				hitmarker.visible = false
@@ -447,6 +454,7 @@ func _bind_player(player: PlayerController) -> void:
 		player.weapon_controller.ammo_changed.connect(_on_ammo_changed)
 		player.weapon_controller.reload_started.connect(_on_reload_started)
 		player.weapon_controller.shot_confirmed.connect(_on_shot_confirmed)
+		player.weapon_controller.shot_fired.connect(func(_h: bool): _reticle_bloom = 0.22)
 		var w := player.weapon_controller.get_current_weapon()
 		if w != null:
 			_on_weapon_switched(w, player.weapon_controller.get_current_mag(), player.weapon_controller.get_current_reserve())
@@ -586,6 +594,8 @@ func _bind_match_manager() -> void:
 	_refresh_score_display()
 	if mm.current_phase == NetworkProtocol.MatchPhase.POST_MATCH:
 		_on_match_phase_changed(mm.current_phase)
+	elif mm.current_phase == NetworkProtocol.MatchPhase.IN_PROGRESS and not _match_intro_shown:
+		_show_match_intro(mm)
 
 
 func _on_team_scores_updated(_teams: Dictionary = {}) -> void:
@@ -622,7 +632,13 @@ func _on_scoreboard_updated(entries: Array) -> void:
 
 
 func _on_match_phase_changed(new_phase: NetworkProtocol.MatchPhase) -> void:
+	if new_phase == NetworkProtocol.MatchPhase.IN_PROGRESS and _match_manager != null and not _match_intro_shown:
+		_show_match_intro(_match_manager)
+		return
 	if new_phase == NetworkProtocol.MatchPhase.POST_MATCH:
+		if _moment_banner != null:
+			_moment_banner.visible = false
+		_moment_queue.clear()
 		InputManager.reset_inputs()
 		_set_gameplay_controls_visible(false)
 		if _match_manager != null:
@@ -643,10 +659,10 @@ func _on_match_phase_changed(new_phase: NetworkProtocol.MatchPhase) -> void:
 				var prefix := "DRAW" if _match_manager.is_draw else ("VICTORY" if won else "DEFEAT")
 				title_lbl.text = "%s — %s" % [prefix, _match_manager.winner_title] if not _match_manager.winner_title.is_empty() else prefix
 				title_lbl.modulate = Color(0.95, 0.85, 0.35) if _match_manager.is_draw else (Color(0.32, 0.94, 0.56) if won else Color(0.96, 0.36, 0.34))
+			_show_mvp_spotlight(sorted)
 			_populate_scoreboard(sorted)
 			_award_and_show_progression(sorted, won, is_tdm, local_id)
-		if scoreboard_overlay != null:
-			scoreboard_overlay.visible = true
+		_animate_scoreboard_in()
 		if not NetworkManager.is_online_match():
 			get_tree().paused = true
 
@@ -692,10 +708,11 @@ func _on_shot_confirmed(hit_actor: bool, killed_actor: bool) -> void:
 	if hit_actor:
 		_score += 100 if killed_actor else 10
 		_refresh_score_display()
+		_hitmarker_killed = killed_actor
 		if hitmarker != null:
 			hitmarker.modulate = Color(1.0, 0.22, 0.15, 1.0) if killed_actor else Color(1.0, 0.85, 0.35, 1.0)
 			hitmarker.visible = true
-			_hitmarker_timer = 0.22 if killed_actor else 0.14
+			_hitmarker_timer = 0.24 if killed_actor else 0.14
 		if killed_actor:
 			if kill_feed_label != null:
 				kill_feed_label.text = "ELIMINATION +100"
@@ -918,6 +935,61 @@ var _moment_queue: Array[Dictionary] = []
 var _moment_busy: bool = false
 var _progression_awarded: bool = false
 var _progression_label: Label
+var _mvp_label: Label
+var _reticle_bloom: float = 0.0
+var _hitmarker_killed: bool = false
+var _match_intro_shown: bool = false
+var _scoreboard_tween: Tween
+
+
+func _show_match_intro(mm: MatchManager) -> void:
+	_match_intro_shown = true
+	var mode_str := "TEAM DEATHMATCH" if mm.game_mode == NetworkProtocol.GameMode.TEAM_DEATHMATCH else "FREE FOR ALL"
+	_on_moment_triggered("match_start", mode_str, "First to %d Eliminations — Good Luck" % mm.kill_limit, Color(0.28, 0.85, 1.0), false)
+
+
+func _show_mvp_spotlight(sorted: Array) -> void:
+	var vbox := get_node_or_null("Root/ScoreboardOverlay/Panel/VBox") as VBoxContainer
+	if vbox == null or sorted.is_empty():
+		return
+	if _mvp_label == null:
+		_mvp_label = Label.new()
+		_mvp_label.name = "MvpSpotlightLabel"
+		_mvp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_mvp_label.modulate = Color(1.0, 0.84, 0.28)
+		vbox.add_child(_mvp_label)
+		vbox.move_child(_mvp_label, 1)
+	var mvp: Dictionary = sorted[0]
+	_mvp_label.text = "★ MATCH MVP: %s  (%d KILLS • %d PTS) ★" % [str(mvp.get("name", "Pilot")).to_upper(), int(mvp.get("kills", 0)), int(mvp.get("score", 0))]
+
+
+func _animate_scoreboard_in() -> void:
+	if scoreboard_overlay == null:
+		return
+	scoreboard_overlay.visible = true
+	scoreboard_overlay.modulate = Color(1, 1, 1, 0)
+	var panel := get_node_or_null("Root/ScoreboardOverlay/Panel") as Control
+	if panel != null:
+		panel.scale = Vector2(0.94, 0.94)
+	if _scoreboard_tween != null and _scoreboard_tween.is_valid():
+		_scoreboard_tween.kill()
+	_scoreboard_tween = create_tween()
+	_scoreboard_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_scoreboard_tween.set_parallel(true)
+	_scoreboard_tween.tween_property(scoreboard_overlay, "modulate:a", 1.0, 0.22)
+	if panel != null:
+		_scoreboard_tween.tween_property(panel, "scale", Vector2.ONE, 0.22)
+
+
+func _on_scoreboard_gui_input(event: InputEvent) -> void:
+	if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.is_pressed():
+		if _scoreboard_tween != null and _scoreboard_tween.is_valid():
+			_scoreboard_tween.kill()
+		if scoreboard_overlay != null:
+			scoreboard_overlay.modulate.a = 1.0
+		var panel := get_node_or_null("Root/ScoreboardOverlay/Panel") as Control
+		if panel != null:
+			panel.scale = Vector2.ONE
 
 
 func _build_moment_banner() -> void:
@@ -980,6 +1052,8 @@ func _play_next_moment() -> void:
 	if sb != null:
 		sb.border_color = item.get("accent", Color.WHITE) as Color
 	_moment_banner.visible = true
+	if kill_feed_label != null:
+		kill_feed_label.visible = false
 	_moment_banner.modulate = Color(1, 1, 1, 0)
 	_moment_banner.scale = Vector2(0.92, 0.92)
 	var tw := create_tween()
