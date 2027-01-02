@@ -38,9 +38,16 @@ const MAPS := {
 		"scene": "res://scenes/maps/jungle_ruins/jungle_ruins.tscn",
 		"preview": "res://assets/textures/ui/map_previews/preview_jungle_ruins.png",
 	},
+	"arena_06": {
+		"id": "arena_06",
+		"name": "SKYFALL AIRPORT",
+		"description": "Overgrown abandoned international airport with terminal, aircraft hangar, runway and ATC tower.",
+		"scene": "res://scenes/maps/skyfall_airport/arena_06_skyfall_airport.tscn",
+		"preview": "res://assets/textures/ui/map_previews/preview_skyfall_airport.png",
+	},
 }
 
-const ORDERED_IDS := ["arena_01", "arena_02", "arena_03", "arena_04", "arena_05"]
+const ORDERED_IDS := ["arena_01", "arena_02", "arena_03", "arena_04", "arena_05", "arena_06"]
 
 
 static func is_valid_map(map_id: String) -> bool:

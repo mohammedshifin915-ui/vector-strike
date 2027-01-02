@@ -1,0 +1,538 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://scripts/maps/arena_map.gd" id="1_arena"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/bots/enemy_bot.tscn" id="3_bot"]
+[ext_resource type="Script" path="res://scripts/maps/spawn_point.gd" id="4_spawn"]
+[ext_resource type="Script" path="res://scripts/maps/skyfall_airport_environment.gd" id="5_env"]
+[ext_resource type="PackedScene" path="res://scenes/ui/touch_hud.tscn" id="6_hud"]
+[ext_resource type="Texture2D" path="res://assets/textures/dustyard/tex_sky_clouds.png" id="7_sky"]
+[ext_resource type="Texture2D" path="res://assets/maps/skyfall_airport/textures/tex_weathered_concrete.png" id="8_conc"]
+[ext_resource type="Texture2D" path="res://assets/maps/skyfall_airport/textures/tex_runway_asphalt.png" id="9_runway"]
+[ext_resource type="Texture2D" path="res://assets/maps/skyfall_airport/textures/tex_overgrown_grass.png" id="10_grass"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/models/terminal_building.glb" id="11_terminal"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/models/aircraft_hangar.glb" id="12_hangar"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/models/abandoned_aircraft.glb" id="13_aircraft"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/models/control_tower.glb" id="14_tower"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/models/cargo_warehouse.glb" id="15_cargo"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/props/airport_bus.glb" id="16_bus"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/props/baggage_cart.glb" id="17_cart"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/props/overgrown_tree.glb" id="18_tree"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/props/service_truck.glb" id="19_truck"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/props/runway_light.glb" id="20_rlight"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/props/airport_signage.glb" id="21_sign"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/props/street_lamp.glb" id="22_lamp"]
+[ext_resource type="PackedScene" path="res://assets/maps/skyfall_airport/props/security_fence.glb" id="23_fence"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.24, 0.48, 0.78, 1)
+sky_horizon_color = Color(0.68, 0.76, 0.84, 1)
+ground_bottom_color = Color(0.20, 0.22, 0.20, 1)
+ground_horizon_color = Color(0.55, 0.58, 0.56, 1)
+sky_cover = ExtResource("7_sky")
+sky_cover_modulate = Color(1, 1, 1, 0.52)
+
+[sub_resource type="Sky" id="Sky_airport"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_airport"]
+background_mode = 2
+sky = SubResource("Sky_airport")
+ambient_light_source = 3
+ambient_light_color = Color(0.70, 0.78, 0.86, 1)
+ambient_light_sky_contribution = 0.58
+ambient_light_energy = 0.52
+tonemap_mode = 2
+tonemap_white = 1.32
+fog_enabled = true
+fog_light_color = Color(0.74, 0.79, 0.84, 1)
+fog_density = 0.0020
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_airport"]
+agent_radius = 0.6
+agent_height = 2.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_ConcreteGround"]
+albedo_texture = ExtResource("8_conc")
+roughness = 0.86
+uv1_scale = Vector3(24, 24, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_Ground"]
+size = Vector3(156, 1, 136)
+
+[sub_resource type="BoxShape3D" id="Shape_Ground"]
+size = Vector3(156, 1, 136)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Runway"]
+albedo_texture = ExtResource("9_runway")
+roughness = 0.88
+uv1_scale = Vector3(1, 10, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_Runway"]
+size = Vector3(136, 0.06, 22)
+
+[sub_resource type="BoxShape3D" id="Shape_Runway"]
+size = Vector3(136, 0.06, 22)
+
+[sub_resource type="StandardMaterial3D" id="Mat_Garden"]
+albedo_texture = ExtResource("10_grass")
+roughness = 0.92
+uv1_scale = Vector3(8, 8, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_Garden"]
+size = Vector3(36, 0.08, 20)
+
+[sub_resource type="BoxShape3D" id="Shape_Garden"]
+size = Vector3(36, 0.08, 20)
+
+[sub_resource type="StandardMaterial3D" id="Mat_PerimWall"]
+albedo_color = Color(0.32, 0.35, 0.36, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="Mesh_PerimNS"]
+size = Vector3(156, 8, 2)
+
+[sub_resource type="BoxShape3D" id="Shape_PerimNS"]
+size = Vector3(156, 8, 2)
+
+[sub_resource type="BoxMesh" id="Mesh_PerimEW"]
+size = Vector3(2, 8, 136)
+
+[sub_resource type="BoxShape3D" id="Shape_PerimEW"]
+size = Vector3(2, 8, 136)
+
+[sub_resource type="BoxShape3D" id="Shape_TermBackWall"]
+size = Vector3(24, 6.4, 0.8)
+
+[sub_resource type="BoxShape3D" id="Shape_TermSideWall"]
+size = Vector3(0.8, 6.4, 15)
+
+[sub_resource type="BoxShape3D" id="Shape_TermCounter"]
+size = Vector3(6.5, 1.3, 1.4)
+
+[sub_resource type="BoxShape3D" id="Shape_HangarSide"]
+size = Vector3(0.8, 8.2, 20)
+
+[sub_resource type="BoxShape3D" id="Shape_HangarBack"]
+size = Vector3(26, 8.2, 0.8)
+
+[sub_resource type="BoxShape3D" id="Shape_AircraftBody"]
+size = Vector3(22, 3.6, 3.6)
+
+[sub_resource type="BoxShape3D" id="Shape_AircraftWing"]
+size = Vector3(5.2, 1.0, 24)
+
+[sub_resource type="BoxShape3D" id="Shape_TowerShaft"]
+size = Vector3(4.6, 14.0, 4.6)
+
+[sub_resource type="BoxShape3D" id="Shape_CargoBody"]
+size = Vector3(22, 6.8, 14)
+
+[sub_resource type="BoxShape3D" id="Shape_BusBody"]
+size = Vector3(2.6, 2.8, 9.2)
+
+[sub_resource type="BoxShape3D" id="Shape_TruckBody"]
+size = Vector3(2.3, 2.3, 5.4)
+
+[sub_resource type="BoxShape3D" id="Shape_CartBody"]
+size = Vector3(1.5, 1.2, 2.6)
+
+[sub_resource type="BoxShape3D" id="Shape_TreeTrunk"]
+size = Vector3(1.1, 4.0, 1.1)
+
+[sub_resource type="BoxShape3D" id="Shape_FenceSeg"]
+size = Vector3(4.0, 2.7, 0.4)
+
+[node name="SkyfallAirport" type="Node3D"]
+script = ExtResource("1_arena")
+map_id = "arena_06"
+map_display_name = "SKYFALL AIRPORT"
+player_scene = ExtResource("2_player")
+bot_scene = ExtResource("3_bot")
+offline_bot_count = 10
+bot_waypoints = Array[Vector3]([Vector3(0, 0.5, 0), Vector3(-24, 0.5, 0), Vector3(24, 0.5, 0), Vector3(-42, 0.5, -24), Vector3(46, 0.5, -24), Vector3(-46, 0.5, 24), Vector3(48, 0.5, 24), Vector3(0, 0.5, -36), Vector3(0, 0.5, 36), Vector3(-60, 0.5, 0), Vector3(60, 0.5, 0)])
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_airport")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.84, -0.42, 0.34, 0, 0.63, 0.78, -0.54, -0.65, 0.53, 0, 0, 0)
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 1.18
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 120.0
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="."]
+navigation_mesh = SubResource("NavigationMesh_airport")
+
+[node name="GroundFloor" type="StaticBody3D" parent="NavigationRegion3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="NavigationRegion3D/GroundFloor"]
+material_override = SubResource("Mat_ConcreteGround")
+mesh = SubResource("Mesh_Ground")
+
+[node name="Collision" type="CollisionShape3D" parent="NavigationRegion3D/GroundFloor"]
+shape = SubResource("Shape_Ground")
+
+[node name="MainRunway" type="StaticBody3D" parent="NavigationRegion3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="NavigationRegion3D/MainRunway"]
+material_override = SubResource("Mat_Runway")
+mesh = SubResource("Mesh_Runway")
+
+[node name="Collision" type="CollisionShape3D" parent="NavigationRegion3D/MainRunway"]
+shape = SubResource("Shape_Runway")
+
+[node name="OvergrownGarden" type="StaticBody3D" parent="NavigationRegion3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -38)
+
+[node name="Mesh" type="MeshInstance3D" parent="NavigationRegion3D/OvergrownGarden"]
+material_override = SubResource("Mat_Garden")
+mesh = SubResource("Mesh_Garden")
+
+[node name="Collision" type="CollisionShape3D" parent="NavigationRegion3D/OvergrownGarden"]
+shape = SubResource("Shape_Garden")
+
+[node name="ZoneA_Terminal" type="Node3D" parent="NavigationRegion3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -42, 0, -32)
+
+[node name="TerminalModel" parent="NavigationRegion3D/ZoneA_Terminal" instance=ExtResource("11_terminal")]
+
+[node name="TerminalCollision" type="StaticBody3D" parent="NavigationRegion3D/ZoneA_Terminal"]
+
+[node name="BackWall" type="CollisionShape3D" parent="NavigationRegion3D/ZoneA_Terminal/TerminalCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.2, -7.8)
+shape = SubResource("Shape_TermBackWall")
+
+[node name="WestWall" type="CollisionShape3D" parent="NavigationRegion3D/ZoneA_Terminal/TerminalCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.6, 3.2, 0)
+shape = SubResource("Shape_TermSideWall")
+
+[node name="EastWall" type="CollisionShape3D" parent="NavigationRegion3D/ZoneA_Terminal/TerminalCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.6, 3.2, 0)
+shape = SubResource("Shape_TermSideWall")
+
+[node name="CounterLeft" type="CollisionShape3D" parent="NavigationRegion3D/ZoneA_Terminal/TerminalCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.65, -2.5)
+shape = SubResource("Shape_TermCounter")
+
+[node name="CounterRight" type="CollisionShape3D" parent="NavigationRegion3D/ZoneA_Terminal/TerminalCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.5, 0.65, -2.5)
+shape = SubResource("Shape_TermCounter")
+
+[node name="ZoneB_Hangar" type="Node3D" parent="NavigationRegion3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 0, -32)
+
+[node name="HangarModel" parent="NavigationRegion3D/ZoneB_Hangar" instance=ExtResource("12_hangar")]
+
+[node name="HangarCollision" type="StaticBody3D" parent="NavigationRegion3D/ZoneB_Hangar"]
+
+[node name="WestWall" type="CollisionShape3D" parent="NavigationRegion3D/ZoneB_Hangar/HangarCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.6, 4.1, 0)
+shape = SubResource("Shape_HangarSide")
+
+[node name="EastWall" type="CollisionShape3D" parent="NavigationRegion3D/ZoneB_Hangar/HangarCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.6, 4.1, 0)
+shape = SubResource("Shape_HangarSide")
+
+[node name="BackWall" type="CollisionShape3D" parent="NavigationRegion3D/ZoneB_Hangar/HangarCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.1, -10.6)
+shape = SubResource("Shape_HangarBack")
+
+[node name="ZoneC_AbandonedAircraft" type="Node3D" parent="NavigationRegion3D"]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 2, 0, 1)
+
+[node name="AircraftModel" parent="NavigationRegion3D/ZoneC_AbandonedAircraft" instance=ExtResource("13_aircraft")]
+
+[node name="AircraftCollision" type="StaticBody3D" parent="NavigationRegion3D/ZoneC_AbandonedAircraft"]
+
+[node name="Fuselage" type="CollisionShape3D" parent="NavigationRegion3D/ZoneC_AbandonedAircraft/AircraftCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+shape = SubResource("Shape_AircraftBody")
+
+[node name="Wings" type="CollisionShape3D" parent="NavigationRegion3D/ZoneC_AbandonedAircraft/AircraftCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0, 1.8, 0)
+shape = SubResource("Shape_AircraftWing")
+
+[node name="ZoneD_ControlTower" type="Node3D" parent="NavigationRegion3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -46, 0, 28)
+
+[node name="TowerModel" parent="NavigationRegion3D/ZoneD_ControlTower" instance=ExtResource("14_tower")]
+
+[node name="TowerCollision" type="StaticBody3D" parent="NavigationRegion3D/ZoneD_ControlTower"]
+
+[node name="Shaft" type="CollisionShape3D" parent="NavigationRegion3D/ZoneD_ControlTower/TowerCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.0, 0)
+shape = SubResource("Shape_TowerShaft")
+
+[node name="ZoneE_CargoWarehouse" type="Node3D" parent="NavigationRegion3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 46, 0, 28)
+
+[node name="CargoModel" parent="NavigationRegion3D/ZoneE_CargoWarehouse" instance=ExtResource("15_cargo")]
+
+[node name="CargoCollision" type="StaticBody3D" parent="NavigationRegion3D/ZoneE_CargoWarehouse"]
+
+[node name="Body" type="CollisionShape3D" parent="NavigationRegion3D/ZoneE_CargoWarehouse/CargoCollision"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, 0)
+shape = SubResource("Shape_CargoBody")
+
+[node name="ZoneF_VehiclesAndProps" type="Node3D" parent="NavigationRegion3D"]
+
+[node name="AirportBus_1" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("16_bus")]
+transform = Transform3D(0.92, 0, -0.39, 0, 1, 0, 0.39, 0, 0.92, -24, 0, 24)
+
+[node name="BusCol1" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/AirportBus_1"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/AirportBus_1/BusCol1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+shape = SubResource("Shape_BusBody")
+
+[node name="AirportBus_2" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("16_bus")]
+transform = Transform3D(0.25, 0, 0.968, 0, 1, 0, -0.968, 0, 0.25, 18, 0, -18)
+
+[node name="BusCol2" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/AirportBus_2"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/AirportBus_2/BusCol2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 0)
+shape = SubResource("Shape_BusBody")
+
+[node name="ServiceTruck_1" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("19_truck")]
+transform = Transform3D(0.866, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866, 22, 0, 20)
+
+[node name="TruckCol1" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/ServiceTruck_1"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/ServiceTruck_1/TruckCol1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+shape = SubResource("Shape_TruckBody")
+
+[node name="ServiceTruck_2" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("19_truck")]
+transform = Transform3D(-0.707, 0, 0.707, 0, 1, 0, -0.707, 0, -0.707, -26, 0, -16)
+
+[node name="TruckCol2" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/ServiceTruck_2"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/ServiceTruck_2/TruckCol2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+shape = SubResource("Shape_TruckBody")
+
+[node name="BaggageCart_1" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("17_cart")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -34, 0, -14)
+
+[node name="CartCol1" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/BaggageCart_1"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/BaggageCart_1/CartCol1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("Shape_CartBody")
+
+[node name="BaggageCart_2" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("17_cart")]
+transform = Transform3D(0.7, 0, 0.7, 0, 1, 0, -0.7, 0, 0.7, 32, 0, 16)
+
+[node name="CartCol2" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/BaggageCart_2"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/BaggageCart_2/CartCol2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("Shape_CartBody")
+
+[node name="AirportSign_1" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("21_sign")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0, -14)
+
+[node name="AirportSign_2" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("21_sign")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 20, 0, 14)
+
+[node name="StreetLamp_1" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("22_lamp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0, -24)
+
+[node name="StreetLamp_2" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("22_lamp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, -24)
+
+[node name="StreetLamp_3" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("22_lamp")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -12, 0, 22)
+
+[node name="StreetLamp_4" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("22_lamp")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 12, 0, 22)
+
+[node name="RunwayLight_1" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("20_rlight")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48, 0, -11.5)
+
+[node name="RunwayLight_2" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("20_rlight")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0, -11.5)
+
+[node name="RunwayLight_3" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("20_rlight")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, -11.5)
+
+[node name="RunwayLight_4" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("20_rlight")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 0, -11.5)
+
+[node name="RunwayLight_5" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("20_rlight")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -48, 0, 11.5)
+
+[node name="RunwayLight_6" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("20_rlight")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 0, 11.5)
+
+[node name="RunwayLight_7" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("20_rlight")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16, 0, 11.5)
+
+[node name="RunwayLight_8" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("20_rlight")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 0, 11.5)
+
+[node name="SecurityFence_1" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("23_fence")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 26)
+
+[node name="FenceCol1" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/SecurityFence_1"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/SecurityFence_1/FenceCol1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+shape = SubResource("Shape_FenceSeg")
+
+[node name="SecurityFence_2" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("23_fence")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, 26)
+
+[node name="FenceCol2" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/SecurityFence_2"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/SecurityFence_2/FenceCol2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+shape = SubResource("Shape_FenceSeg")
+
+[node name="OvergrownTree_1" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("18_tree")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, 0, -38)
+
+[node name="TreeCol1" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/OvergrownTree_1"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/OvergrownTree_1/TreeCol1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+shape = SubResource("Shape_TreeTrunk")
+
+[node name="OvergrownTree_2" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("18_tree")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 10, 0, -40)
+
+[node name="TreeCol2" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/OvergrownTree_2"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/OvergrownTree_2/TreeCol2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+shape = SubResource("Shape_TreeTrunk")
+
+[node name="OvergrownTree_3" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("18_tree")]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, -26, 0, 44)
+
+[node name="TreeCol3" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/OvergrownTree_3"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/OvergrownTree_3/TreeCol3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+shape = SubResource("Shape_TreeTrunk")
+
+[node name="OvergrownTree_4" parent="NavigationRegion3D/ZoneF_VehiclesAndProps" instance=ExtResource("18_tree")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 24, 0, 44)
+
+[node name="TreeCol4" type="StaticBody3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/OvergrownTree_4"]
+
+[node name="Shape" type="CollisionShape3D" parent="NavigationRegion3D/ZoneF_VehiclesAndProps/OvergrownTree_4/TreeCol4"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+shape = SubResource("Shape_TreeTrunk")
+
+[node name="PerimeterBounds" type="Node3D" parent="."]
+
+[node name="NorthWall" type="StaticBody3D" parent="PerimeterBounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, -67)
+
+[node name="Mesh" type="MeshInstance3D" parent="PerimeterBounds/NorthWall"]
+material_override = SubResource("Mat_PerimWall")
+mesh = SubResource("Mesh_PerimNS")
+
+[node name="Collision" type="CollisionShape3D" parent="PerimeterBounds/NorthWall"]
+shape = SubResource("Shape_PerimNS")
+
+[node name="SouthWall" type="StaticBody3D" parent="PerimeterBounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 67)
+
+[node name="Mesh" type="MeshInstance3D" parent="PerimeterBounds/SouthWall"]
+material_override = SubResource("Mat_PerimWall")
+mesh = SubResource("Mesh_PerimNS")
+
+[node name="Collision" type="CollisionShape3D" parent="PerimeterBounds/SouthWall"]
+shape = SubResource("Shape_PerimNS")
+
+[node name="WestWall" type="StaticBody3D" parent="PerimeterBounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -77, 4, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="PerimeterBounds/WestWall"]
+material_override = SubResource("Mat_PerimWall")
+mesh = SubResource("Mesh_PerimEW")
+
+[node name="Collision" type="CollisionShape3D" parent="PerimeterBounds/WestWall"]
+shape = SubResource("Shape_PerimEW")
+
+[node name="EastWall" type="StaticBody3D" parent="PerimeterBounds"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 77, 4, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="PerimeterBounds/EastWall"]
+material_override = SubResource("Mat_PerimWall")
+mesh = SubResource("Mesh_PerimEW")
+
+[node name="Collision" type="CollisionShape3D" parent="PerimeterBounds/EastWall"]
+shape = SubResource("Shape_PerimEW")
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+
+[node name="SpawnPoint_0" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -66, 0.3, -14)
+script = ExtResource("4_spawn")
+team_id = 1
+
+[node name="SpawnPoint_1" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -66, 0.3, 14)
+script = ExtResource("4_spawn")
+team_id = 1
+
+[node name="SpawnPoint_2" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56, 0.3, -46)
+script = ExtResource("4_spawn")
+team_id = 1
+
+[node name="SpawnPoint_3" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56, 0.3, 46)
+script = ExtResource("4_spawn")
+team_id = 1
+
+[node name="SpawnPoint_4" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 66, 0.3, -14)
+script = ExtResource("4_spawn")
+team_id = 2
+
+[node name="SpawnPoint_5" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 66, 0.3, 14)
+script = ExtResource("4_spawn")
+team_id = 2
+
+[node name="SpawnPoint_6" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56, 0.3, -48)
+script = ExtResource("4_spawn")
+team_id = 2
+
+[node name="SpawnPoint_7" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56, 0.3, 46)
+script = ExtResource("4_spawn")
+team_id = 2
+
+[node name="SpawnPoint_8" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, -54)
+script = ExtResource("4_spawn")
+
+[node name="SpawnPoint_9" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 52)
+script = ExtResource("4_spawn")
+
+[node name="SpawnPoint_10" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0.3, 34)
+script = ExtResource("4_spawn")
+
+[node name="SpawnPoint_11" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18, 0.3, -24)
+script = ExtResource("4_spawn")
+
+[node name="SkyfallAirportEnvironment" type="Node3D" parent="."]
+script = ExtResource("5_env")
+
+[node name="TouchHUD" parent="." instance=ExtResource("6_hud")]
+visible = false

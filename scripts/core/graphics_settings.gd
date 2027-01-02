@@ -94,6 +94,17 @@ const MAP_ENV_PROFILES := {
 		"exposure": 0.95,
 		"tonemap_white": 1.30,
 	},
+	"arena_06": {
+		"sun_color": Color(1.0, 0.96, 0.88),
+		"sun_energy": 1.18,
+		"ambient_color": Color(0.70, 0.78, 0.86),
+		"ambient_energy": 0.52,
+		"sky_contrib": 0.58,
+		"fog_color": Color(0.74, 0.79, 0.84),
+		"fog_density": 0.0020,
+		"exposure": 0.95,
+		"tonemap_white": 1.32,
+	},
 }
 
 ## Advisory monitoring state (never alters active graphics preset or render scale)
