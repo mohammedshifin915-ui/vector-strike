@@ -205,6 +205,12 @@ func _exit_tree() -> void:
 		PlayerManager.player_registered.disconnect(_on_player_registered)
 	if GraphicsSettings != null and GraphicsSettings.thermal_warning_changed.is_connected(_on_thermal_warning_changed):
 		GraphicsSettings.thermal_warning_changed.disconnect(_on_thermal_warning_changed)
+	if _match_manager != null and is_instance_valid(_match_manager):
+		if _match_manager.phase_changed.is_connected(_on_match_phase_changed):
+			_match_manager.phase_changed.disconnect(_on_match_phase_changed)
+	if _loot_manager != null and is_instance_valid(_loot_manager):
+		if _loot_manager.nearby_loot_changed.is_connected(_on_nearby_loot_changed):
+			_loot_manager.nearby_loot_changed.disconnect(_on_nearby_loot_changed)
 	if get_viewport() != null and get_viewport().size_changed.is_connected(_apply_hud_layout):
 		get_viewport().size_changed.disconnect(_apply_hud_layout)
 	InputManager.reset_inputs()
@@ -842,7 +848,13 @@ func _on_restart_pressed() -> void:
 	GameStateManager.set_paused(false)
 	if NetworkManager.is_online_match():
 		if multiplayer.is_server():
-			NetworkManager.host_restart_match()
+			if play_again_button != null:
+				play_again_button.disabled = true
+			if not NetworkManager.host_restart_match():
+				if play_again_button != null:
+					play_again_button.disabled = false
+				if not NetworkManager.last_error.is_empty():
+					push_warning("TouchHUD: %s" % NetworkManager.last_error)
 		return
 	GameStateManager.transition_to(GameStateManager.State.PLAYING_OFFLINE)
 	SceneManager.reload_current_scene()

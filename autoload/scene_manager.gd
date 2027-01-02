@@ -14,6 +14,10 @@ func _ready() -> void:
 		current_scene_path = current.scene_file_path
 
 
+func is_transitioning() -> bool:
+	return _is_transitioning
+
+
 func change_scene(scene_path: String) -> Error:
 	if _is_transitioning:
 		return ERR_BUSY
@@ -21,22 +25,26 @@ func change_scene(scene_path: String) -> Error:
 		push_error("SceneManager: Scene does not exist at '%s'." % scene_path)
 		return ERR_FILE_NOT_FOUND
 
+	var tree := get_tree()
+	if tree == null:
+		return ERR_UNCONFIGURED
+
 	_is_transitioning = true
 	InputManager.reset_inputs()
 	PlayerManager.clear_active_players()
 	scene_changing.emit(scene_path)
-	get_tree().paused = false
+	tree.paused = false
 
-	var err := get_tree().change_scene_to_file(scene_path)
+	var err := tree.change_scene_to_file(scene_path)
 	if err != OK:
 		_is_transitioning = false
 		push_error("SceneManager: Failed to change scene to '%s' (%s)." % [scene_path, error_string(err)])
 		return err
 
 	current_scene_path = scene_path
-	await get_tree().process_frame
+	await tree.process_frame
 	_is_transitioning = false
-	scene_changed.emit(get_tree().current_scene)
+	scene_changed.emit(tree.current_scene)
 	return OK
 
 

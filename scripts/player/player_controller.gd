@@ -251,24 +251,31 @@ func request_posture(target: int, force: bool = false) -> bool:
 	if not force and not can_fit_posture(clamped):
 		return false
 	current_posture = clamped
-	var h := float(POSTURE_HEIGHT[clamped])
-	var r := float(POSTURE_RADIUS[clamped])
+	var yaw := visual_root.rotation.y if visual_root != null else rotation.y
+	_apply_posture_colliders(clamped, yaw)
+	if camera_rig != null:
+		camera_rig.set_target_height(float(POSTURE_CAM_HEIGHT[clamped]))
+	if visual_root != null:
+		visual_root.set_posture(clamped)
+	posture_changed.emit(current_posture)
+	return true
+
+
+func _apply_posture_colliders(posture_val: int, yaw: float) -> void:
+	var h := float(POSTURE_HEIGHT.get(posture_val, 1.8))
+	var r := float(POSTURE_RADIUS.get(posture_val, 0.4))
 	if collision_shape != null:
 		if collision_shape.shape is CapsuleShape3D:
 			var cap := collision_shape.shape as CapsuleShape3D
 			cap.height = h
 			cap.radius = r
 		collision_shape.position.y = h * 0.5
-	if camera_rig != null:
-		camera_rig.set_target_height(float(POSTURE_CAM_HEIGHT[clamped]))
-	if visual_root != null:
-		visual_root.set_posture(clamped)
 	if _prone_collider != null:
-		_prone_collider.disabled = (clamped != Posture.PRONE)
-		if visual_root != null:
-			_prone_collider.rotation.y = visual_root.rotation.y
-	posture_changed.emit(current_posture)
-	return true
+		_prone_collider.disabled = (posture_val != Posture.PRONE)
+		if posture_val == Posture.PRONE:
+			var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+			_prone_collider.position = fwd * 0.72 + Vector3(0.0, 0.26, 0.0)
+			_prone_collider.rotation = Vector3(PI * 0.5, yaw, 0.0)
 
 
 func _ensure_prone_collider() -> void:
@@ -594,7 +601,7 @@ func rpc_sync_state(pos: Vector3, vel: Vector3, vis_yaw: float, on_floor: bool, 
 	if not NetworkProtocol.is_valid_position(pos, 140.0) or not vel.is_finite() or not is_finite(vis_yaw):
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
-	if multiplayer.is_server() and sender_id != peer_id:
+	if sender_id > 0 and multiplayer.is_server() and sender_id != peer_id:
 		return
 	var valid_posture := clampi(posture, Posture.STANDING, Posture.PRONE)
 	_net_target_pos = pos
@@ -604,6 +611,8 @@ func rpc_sync_state(pos: Vector3, vel: Vector3, vis_yaw: float, on_floor: bool, 
 	_net_is_aiming = is_aiming
 	_net_is_sprinting = sprinting
 	_net_posture = valid_posture
+	current_posture = valid_posture
+	_apply_posture_colliders(valid_posture, vis_yaw)
 	if multiplayer.is_server():
 		# Relay authoritative state to other peers.
 		for other_id: int in multiplayer.get_peers():
@@ -758,6 +767,8 @@ func _process_remote_interpolation(delta: float) -> void:
 		var net_dir_sign := 1.0
 		if horiz_speed > 0.15:
 			net_dir_sign = 1.0 if Vector2(_net_target_vel.x, _net_target_vel.z).normalized().dot(Vector2(vis_fwd.x, vis_fwd.z).normalized()) >= -0.2 else -1.0
+		current_posture = _net_posture
+		_apply_posture_colliders(_net_posture, visual_root.rotation.y)
 		visual_root.set_posture(_net_posture)
 		visual_root.set_sprint_state(_net_is_sprinting)
 		visual_root.update_locomotion(delta, horiz_speed, move_speed, _net_on_floor, _net_target_vel.y, _net_is_aiming, net_dir_sign)
@@ -823,8 +834,8 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 		if camera_rig != null and is_local_controlled():
 			camera_rig.set_sprinting(is_sprinting)
 		visual_root.set_reload_state(weapon_controller != null and weapon_controller.is_reloading())
-		if _prone_collider != null and current_posture == Posture.PRONE:
-			_prone_collider.rotation.y = visual_root.rotation.y
+		if current_posture == Posture.PRONE:
+			_apply_posture_colliders(Posture.PRONE, visual_root.rotation.y)
 		if grounded and horiz_speed > 2.2 and is_local_controlled():
 			_step_timer -= delta
 			if _step_timer <= 0.0:

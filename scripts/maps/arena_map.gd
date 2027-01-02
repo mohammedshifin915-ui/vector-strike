@@ -124,9 +124,16 @@ func _setup_online_match() -> void:
 			NetworkManager.peer_left.connect(_on_online_peer_left)
 		for peer_id: int in NetworkManager.room_players.keys():
 			_server_spawn_peer(peer_id)
+		client_notify_server_map_ready.rpc()
 	else:
 		if not NetworkManager.host_disconnected.is_connected(_on_host_disconnected):
 			NetworkManager.host_disconnected.connect(_on_host_disconnected)
+		server_request_spawn.rpc_id(1)
+
+
+@rpc("authority", "call_remote", "reliable")
+func client_notify_server_map_ready() -> void:
+	if is_inside_tree() and multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
 		server_request_spawn.rpc_id(1)
 
 

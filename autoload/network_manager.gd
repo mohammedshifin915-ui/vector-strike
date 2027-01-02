@@ -52,6 +52,7 @@ var _expected_room_id: String = ""
 var _ip_connect_timestamps: Dictionary = {} # ip (String) -> float (unix time)
 var _server_reporter: Node = null
 var _lan_broadcaster: Node = null
+var _restart_in_progress: bool = false
 
 
 func set_server_reporter(reporter: Node) -> void:
@@ -266,6 +267,7 @@ func disconnect_from_match(emit_state: bool = true) -> void:
 	multiplayer.multiplayer_peer = null
 	room_players.clear()
 	room_info["in_match"] = false
+	_restart_in_progress = false
 	if emit_state:
 		_set_state(ConnectionState.DISCONNECTED, "Disconnected")
 	room_updated.emit(room_info, room_players)
@@ -391,15 +393,35 @@ func host_start_match(force: bool = false) -> bool:
 	return true
 
 
-func host_restart_match() -> void:
+func host_restart_match() -> bool:
 	if not is_online_match() or not multiplayer.is_server():
-		return
+		return false
+	if _restart_in_progress or SceneManager.is_transitioning():
+		return false
 	var mid := str(room_info.get("map_id", "arena_01"))
 	var target_scene := MapRegistryScript.get_map_scene(mid)
 	if target_scene.is_empty():
-		return
+		var msg := "Cannot restart match: invalid map '%s'." % mid
+		_set_error(msg)
+		room_start_blocked.emit(msg)
+		return false
+	# Prune any disconnected peers from room_players before restarting.
+	var connected_set := {}
+	if not GameStateManager.is_dedicated_server:
+		connected_set[1] = true
+	for pid: int in multiplayer.get_peers():
+		connected_set[pid] = true
+	for pid_var: Variant in room_players.keys():
+		var pid := int(pid_var)
+		if not connected_set.has(pid):
+			room_players.erase(pid)
+	_restart_in_progress = true
+	room_info["in_match"] = true
+	_broadcast_room_state()
+	_sync_lobby_to_supabase(false)
 	_log_server("match_restart", {"room_id": room_info.get("room_id", ""), "players": room_players.size(), "map_id": mid})
 	client_start_match.rpc(target_scene)
+	return true
 
 
 func host_return_to_lobby() -> void:
@@ -495,7 +517,10 @@ func client_sync_room(info: Dictionary, players: Dictionary) -> void:
 @rpc("authority", "call_local", "reliable")
 func client_start_match(scene_path: String) -> void:
 	if not MapRegistryScript.is_valid_scene_path(scene_path):
+		_restart_in_progress = false
 		_set_error("Rejected unknown map scene: '%s'." % scene_path)
+		return
+	if SceneManager.is_transitioning():
 		return
 	GameStateManager.set_match_settings({
 		"game_mode": int(room_info.get("game_mode", NetworkProtocol.GameMode.TEAM_DEATHMATCH)),
@@ -505,7 +530,12 @@ func client_start_match(scene_path: String) -> void:
 	})
 	GameStateManager.transition_to(GameStateManager.State.PLAYING_ONLINE)
 	match_started.emit(scene_path)
-	SceneManager.change_scene(scene_path)
+	var err := await SceneManager.change_scene(scene_path)
+	_restart_in_progress = false
+	if err != OK and err != ERR_BUSY:
+		var msg := "Failed to load match scene (%s)." % error_string(err)
+		_set_error(msg)
+		room_start_blocked.emit(msg)
 
 
 @rpc("authority", "call_local", "reliable")

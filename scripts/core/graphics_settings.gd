@@ -178,10 +178,12 @@ func get_effective_preset() -> String:
 
 
 func apply_from_config() -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
 	var preset_key := get_configured_preset()
 	apply_preset(preset_key)
 	apply_shadows_from_config()
-	var scene_root := get_tree().current_scene if get_tree() != null else null
+	var scene_root := get_tree().current_scene
 	if scene_root != null:
 		apply_map_graphics(scene_root, preset_key)
 
@@ -205,7 +207,7 @@ func apply_preset(preset_name: String) -> void:
 
 
 func apply_shadows_from_config() -> void:
-	if GameStateManager.is_dedicated_server:
+	if GameStateManager.is_dedicated_server or not is_inside_tree() or get_tree() == null:
 		return
 	var preset_key := get_configured_preset()
 	var cfg: Dictionary = PRESETS[preset_key]
