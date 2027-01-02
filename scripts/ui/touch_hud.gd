@@ -9,6 +9,7 @@ const MAIN_MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const HOLO_WAR_ROOM_SCENE := "res://scenes/ui/holo_war_room.tscn"
 const HudLayoutManagerScript := preload("res://scripts/ui/hud_layout_manager.gd")
 const FireJoystickScript := preload("res://scripts/ui/fire_joystick.gd")
+const MatchMomentTrackerScript := preload("res://scripts/game_modes/match_moment_tracker.gd")
 
 @onready var fps_label: Label = $Root/TopBar/FPSLabel
 @onready var match_timer_label: Label = $Root/TopBar/MatchTimerLabel
@@ -182,6 +183,7 @@ func _ready() -> void:
 
 	_build_weapon_icon()
 	_build_loot_panel()
+	_build_moment_banner()
 	call_deferred("_bind_loot_manager")
 
 	_layout_data = HudLayoutManagerScript.load_layout()
@@ -570,10 +572,17 @@ func _bind_match_manager() -> void:
 	if mm == null or _match_manager == mm:
 		return
 	_match_manager = mm
+	_progression_awarded = false
 	mm.phase_changed.connect(_on_match_phase_changed)
 	mm.scoreboard_updated.connect(_on_scoreboard_updated)
 	mm.team_scores_updated.connect(_on_team_scores_updated)
 	mm.kill_recorded.connect(_on_match_kill_recorded)
+	if _moment_tracker == null:
+		_moment_tracker = MatchMomentTrackerScript.new()
+		_moment_tracker.name = "MatchMomentTracker"
+		add_child(_moment_tracker)
+		_moment_tracker.moment_triggered.connect(_on_moment_triggered)
+	_moment_tracker.bind_match_manager(mm)
 	_refresh_score_display()
 	if mm.current_phase == NetworkProtocol.MatchPhase.POST_MATCH:
 		_on_match_phase_changed(mm.current_phase)
@@ -617,10 +626,25 @@ func _on_match_phase_changed(new_phase: NetworkProtocol.MatchPhase) -> void:
 		InputManager.reset_inputs()
 		_set_gameplay_controls_visible(false)
 		if _match_manager != null:
+			var sorted := _match_manager.get_sorted_scoreboard()
+			var local_id := _bound_player.peer_id if _bound_player != null else 1
+			var local_team := _bound_player.team_id if _bound_player != null else 0
+			var is_tdm := _match_manager.game_mode == NetworkProtocol.GameMode.TEAM_DEATHMATCH
+			var won := false
+			if not _match_manager.is_draw:
+				if is_tdm:
+					var b := _match_manager.get_team_score(1)
+					var r := _match_manager.get_team_score(2)
+					won = (local_team == 1 and b > r) or (local_team == 2 and r > b)
+				elif not sorted.is_empty():
+					won = (int(sorted[0].get("peer_id", -1)) == local_id)
 			var title_lbl := get_node_or_null("Root/ScoreboardOverlay/Panel/VBox/TitleLabel") as Label
-			if title_lbl != null and not _match_manager.winner_title.is_empty():
-				title_lbl.text = _match_manager.winner_title
-			_populate_scoreboard(_match_manager.get_sorted_scoreboard())
+			if title_lbl != null:
+				var prefix := "DRAW" if _match_manager.is_draw else ("VICTORY" if won else "DEFEAT")
+				title_lbl.text = "%s — %s" % [prefix, _match_manager.winner_title] if not _match_manager.winner_title.is_empty() else prefix
+				title_lbl.modulate = Color(0.95, 0.85, 0.35) if _match_manager.is_draw else (Color(0.32, 0.94, 0.56) if won else Color(0.96, 0.36, 0.34))
+			_populate_scoreboard(sorted)
+			_award_and_show_progression(sorted, won, is_tdm, local_id)
 		if scoreboard_overlay != null:
 			scoreboard_overlay.visible = true
 		if not NetworkManager.is_online_match():
@@ -886,6 +910,137 @@ var _loot_panel: PanelContainer
 var _loot_list: VBoxContainer
 var _loot_manager: LootManager
 var _active_loot: LootDrop
+var _moment_tracker: Node
+var _moment_banner: PanelContainer
+var _moment_title_lbl: Label
+var _moment_sub_lbl: Label
+var _moment_queue: Array[Dictionary] = []
+var _moment_busy: bool = false
+var _progression_awarded: bool = false
+var _progression_label: Label
+
+
+func _build_moment_banner() -> void:
+	var root_ctrl := get_node_or_null("Root") as Control
+	if root_ctrl == null:
+		return
+	_moment_banner = PanelContainer.new()
+	_moment_banner.name = "MatchMomentBanner"
+	_moment_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_moment_banner.anchor_left = 0.32
+	_moment_banner.anchor_right = 0.68
+	_moment_banner.anchor_top = 0.08
+	_moment_banner.anchor_bottom = 0.17
+	_moment_banner.modulate = Color(1, 1, 1, 0)
+	_moment_banner.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.09, 0.14, 0.86)
+	sb.border_color = Color(0.98, 0.72, 0.22, 0.95)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(8)
+	sb.set_content_margin_all(8)
+	_moment_banner.add_theme_stylebox_override("panel", sb)
+
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	_moment_title_lbl = Label.new()
+	_moment_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_moment_title_lbl.add_theme_font_size_override("font_size", 18)
+	_moment_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_moment_sub_lbl = Label.new()
+	_moment_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_moment_sub_lbl.add_theme_font_size_override("font_size", 13)
+	_moment_sub_lbl.modulate = Color(0.84, 0.90, 0.96)
+	_moment_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(_moment_title_lbl)
+	vbox.add_child(_moment_sub_lbl)
+	_moment_banner.add_child(vbox)
+	root_ctrl.add_child(_moment_banner)
+
+
+func _on_moment_triggered(_mid: String, title: String, subtitle: String, accent: Color, is_local: bool) -> void:
+	if is_local and _bound_player != null and _bound_player.camera_rig != null:
+		_bound_player.camera_rig.add_recoil(0.014, 0.0)
+	_moment_queue.append({"title": title, "sub": subtitle, "accent": accent})
+	if not _moment_busy:
+		_play_next_moment()
+
+
+func _play_next_moment() -> void:
+	if _moment_queue.is_empty() or _moment_banner == null:
+		_moment_busy = false
+		return
+	_moment_busy = true
+	var item: Dictionary = _moment_queue.pop_front()
+	_moment_title_lbl.text = str(item.get("title", ""))
+	_moment_title_lbl.modulate = item.get("accent", Color.WHITE) as Color
+	_moment_sub_lbl.text = str(item.get("sub", ""))
+	var sb := _moment_banner.get_theme_stylebox("panel") as StyleBoxFlat
+	if sb != null:
+		sb.border_color = item.get("accent", Color.WHITE) as Color
+	_moment_banner.visible = true
+	_moment_banner.modulate = Color(1, 1, 1, 0)
+	_moment_banner.scale = Vector2(0.92, 0.92)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(_moment_banner, "modulate:a", 1.0, 0.18)
+	tw.tween_property(_moment_banner, "scale", Vector2.ONE, 0.18)
+	tw.chain().tween_interval(1.65)
+	tw.chain().tween_property(_moment_banner, "modulate:a", 0.0, 0.25)
+	tw.chain().tween_callback(func():
+		_moment_banner.visible = false
+		_play_next_moment()
+	)
+
+
+func _award_and_show_progression(sorted: Array, won: bool, is_tdm: bool, local_id: int) -> void:
+	if _progression_awarded or GameStateManager.is_dedicated_server:
+		return
+	_progression_awarded = true
+	var kills := 0
+	var deaths := 0
+	var is_mvp := (not sorted.is_empty() and int(sorted[0].get("peer_id", -1)) == local_id)
+	for e: Dictionary in sorted:
+		if int(e.get("peer_id", -1)) == local_id:
+			kills = int(e.get("kills", 0))
+			deaths = int(e.get("deaths", 0))
+			break
+	var m_stats: Dictionary = _moment_tracker.call("get_session_moment_stats") if _moment_tracker != null else {}
+	var award := ProgressionManager.award_match_result({
+		"kills": kills,
+		"deaths": deaths,
+		"won": won,
+		"is_mvp": is_mvp,
+		"is_tdm": is_tdm,
+		"double_kills": int(m_stats.get("double_kills", 0)),
+		"triple_kills": int(m_stats.get("triple_kills", 0)),
+	})
+	var vbox := get_node_or_null("Root/ScoreboardOverlay/Panel/VBox") as VBoxContainer
+	if vbox == null:
+		return
+	if _progression_label == null:
+		_progression_label = Label.new()
+		_progression_label.name = "ProgressionSummaryLabel"
+		_progression_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_progression_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_progression_label.modulate = Color(0.76, 0.92, 1.0)
+		vbox.add_child(_progression_label)
+		var btn_row := vbox.get_node_or_null("ButtonsRow")
+		if btn_row != null:
+			vbox.move_child(_progression_label, btn_row.get_index())
+	var parts: Array[String] = ["+%d XP  |  LVL %d (%d/%d XP)" % [int(award.get("xp_gained", 0)), ProgressionManager.level, ProgressionManager.xp, ProgressionManager.get_xp_for_level(ProgressionManager.level)]]
+	if bool(award.get("leveled_up", false)):
+		parts.append("LEVEL UP!")
+	if is_mvp:
+		parts.append("MVP HONORS")
+	var ach: Array = award.get("new_achievements", [])
+	if not ach.is_empty():
+		parts.append("Achievement: %s" % str(ProgressionManager.ACHIEVEMENTS.get(ach[0], {}).get("name", ach[0])))
+	var ch: Array = award.get("completed_challenges", [])
+	if not ch.is_empty():
+		parts.append("Challenge: %s" % str(ch[0]))
+	_progression_label.text = "  •  ".join(parts)
 
 
 func _build_weapon_icon() -> void:

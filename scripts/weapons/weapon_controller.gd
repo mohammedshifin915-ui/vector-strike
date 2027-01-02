@@ -12,6 +12,7 @@ signal shot_confirmed(hit_actor: bool, killed_actor: bool)
 const IMPACT_SFX := preload("res://assets/audio/sfx_impact.wav")
 const WeaponRegistryScript := preload("res://scripts/weapons/weapon_registry.gd")
 const WeaponSkinRegistryScript := preload("res://scripts/weapons/weapon_skin_registry.gd")
+const VfxPoolScript := preload("res://scripts/vfx/vfx_pool.gd")
 const WeaponGripRegistryScript := preload("res://scripts/weapons/weapon_grip_registry.gd")
 const MAX_SLOTS := 3
 
@@ -158,7 +159,7 @@ func try_fire(shooter: Node3D, shooter_peer_id: int, ray_origin: Vector3, ray_di
 		if bool(h.get("killed_actor", false)):
 			killed_actor = true
 		elif not GameStateManager.is_dedicated_server and h.has("position"):
-			_spawn_impact_fx(shooter.get_world_3d(), h["position"])
+			_spawn_impact_fx(shooter.get_world_3d(), h["position"], h.get("normal", Vector3.UP), str(h.get("surface", "concrete")))
 
 	_last_hit_actor = hit_actor
 	_last_killed_actor = killed_actor
@@ -369,30 +370,18 @@ func set_weapon_skin(skin_id: String) -> void:
 func _show_muzzle_flash() -> void:
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = true
-		_flash_timer = 0.045
+		_muzzle_flash.rotation.z = randf_range(0.0, TAU)
+		_muzzle_flash.scale = Vector3.ONE * randf_range(0.85, 1.25)
+		_flash_timer = 0.048
 
 
-func _spawn_impact_fx(world: World3D, pos: Vector3) -> void:
+func _spawn_impact_fx(world: World3D, pos: Vector3, normal: Vector3 = Vector3.UP, surface_type: String = "concrete") -> void:
 	if GameStateManager.is_dedicated_server or world == null:
 		return
 	var tree := get_tree()
 	if tree == null or tree.current_scene == null:
 		return
 	AudioManager.play_sfx_3d(IMPACT_SFX, pos, -8.0, randf_range(0.9, 1.15))
-	var spark := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.07
-	sm.height = 0.14
-	sm.radial_segments = 6
-	sm.rings = 3
-	spark.mesh = sm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.82, 0.35, 1.0)
-	spark.material_override = mat
-	spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tree.current_scene.add_child(spark)
-	spark.global_position = pos
-	var tw := spark.create_tween()
-	tw.tween_property(spark, "scale", Vector3.ONE * 0.05, 0.14)
-	tw.tween_callback(spark.queue_free)
+	var pool := VfxPoolScript.get_or_create(tree.current_scene)
+	if pool != null:
+		pool.spawn_bullet_impact(pos, normal, surface_type)

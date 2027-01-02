@@ -181,9 +181,13 @@ func _populate_character_buttons() -> void:
 func _populate_cosmetic_options() -> void:
 	_outfit_option.clear()
 	for o: Dictionary in CosmeticRegistryScript.get_all_outfits():
+		var oid := str(o["id"])
+		var unlocked := ProgressionManager.is_cosmetic_unlocked("outfit", oid)
+		var label := str(o["name"]) if unlocked else "%s [LOCKED: %s]" % [str(o["name"]), ProgressionManager.get_unlock_requirement_text("outfit", oid)]
 		var idx := _outfit_option.item_count
-		_outfit_option.add_item(str(o["name"]), idx)
-		_outfit_option.set_item_metadata(idx, str(o["id"]))
+		_outfit_option.add_item(label, idx)
+		_outfit_option.set_item_metadata(idx, oid)
+		_outfit_option.set_item_disabled(idx, not unlocked)
 
 	_fill_acc_option(_head_option, "head")
 	_fill_acc_option(_face_option, "face")
@@ -194,9 +198,13 @@ func _populate_cosmetic_options() -> void:
 func _fill_acc_option(opt: OptionButton, slot: String) -> void:
 	opt.clear()
 	for entry: Dictionary in CosmeticRegistryScript.get_accessories_for_slot(slot):
+		var aid := str(entry["id"])
+		var unlocked := ProgressionManager.is_cosmetic_unlocked(slot, aid)
+		var label := str(entry["name"]) if unlocked else "%s [LOCKED: %s]" % [str(entry["name"]), ProgressionManager.get_unlock_requirement_text(slot, aid)]
 		var idx := opt.item_count
-		opt.add_item(str(entry["name"]), idx)
-		opt.set_item_metadata(idx, str(entry["id"]))
+		opt.add_item(label, idx)
+		opt.set_item_metadata(idx, aid)
+		opt.set_item_disabled(idx, not unlocked)
 
 
 func select_character(char_id: String) -> void:

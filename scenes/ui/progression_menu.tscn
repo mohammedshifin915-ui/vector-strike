@@ -1,0 +1,60 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/progression_menu.gd" id="1_prog"]
+
+[node name="ProgressionMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_prog")
+
+[node name="RootPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = 24.0
+offset_right = -36.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="RootPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="RootPanel/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "CAREER, ACHIEVEMENTS & CHALLENGES"
+
+[node name="BackButton" type="Button" parent="RootPanel/VBox/Header"]
+custom_minimum_size = Vector2(120, 40)
+layout_mode = 2
+text = "BACK"
+
+[node name="LevelLabel" type="Label" parent="RootPanel/VBox"]
+layout_mode = 2
+text = "LEVEL 1 — 0 / 250 XP"
+
+[node name="XPBar" type="ProgressBar" parent="RootPanel/VBox"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+max_value = 100.0
+show_percentage = false
+
+[node name="Scroll" type="ScrollContainer" parent="RootPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ContentBox" type="VBoxContainer" parent="RootPanel/VBox/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10

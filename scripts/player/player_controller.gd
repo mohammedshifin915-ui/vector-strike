@@ -5,6 +5,7 @@ extends CharacterBody3D
 const FOOTSTEP_SFX := preload("res://assets/audio/sfx_footstep.wav")
 const MEDKIT_SFX := preload("res://assets/audio/sfx_medkit.wav")
 const DAMAGE_SFX := preload("res://assets/audio/sfx_damage.wav")
+const VfxPoolScript := preload("res://scripts/vfx/vfx_pool.gd")
 
 signal jumped
 signal landed
@@ -80,6 +81,7 @@ var _heal_timer: float = 0.0
 var _heal_duration: float = 3.5
 var _heal_amount: float = 75.0
 var _step_timer: float = 0.0
+var _step_dust_timer: float = 0.0
 var _team_marker: MeshInstance3D = null
 var _prone_collider: CollisionShape3D = null
 var _name_tag: Label3D = null
@@ -778,6 +780,10 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 	var grounded := is_on_floor()
 	if grounded and not _was_on_floor:
 		landed.emit()
+		if not GameStateManager.is_dedicated_server and is_inside_tree() and get_tree().current_scene != null and velocity.y < -3.5:
+			var pool := VfxPoolScript.get_or_create(get_tree().current_scene)
+			if pool != null:
+				pool.spawn_footstep_dust(global_position, false, true)
 		if is_local_controlled():
 			if camera_rig != null:
 				camera_rig.trigger_landing_dip(-velocity.y)
@@ -794,7 +800,20 @@ func _process_movement(delta: float, move_input: Vector2, jump_pressed: bool, re
 		velocity.y = jump_velocity
 		_coyote_timer = 0.0
 		jumped.emit()
+		if not GameStateManager.is_dedicated_server and is_inside_tree() and get_tree().current_scene != null:
+			var pool := VfxPoolScript.get_or_create(get_tree().current_scene)
+			if pool != null:
+				pool.spawn_footstep_dust(global_position, true, false)
 
+	if grounded and sprinting and Vector2(velocity.x, velocity.z).length() > 4.2 and not GameStateManager.is_dedicated_server and is_inside_tree() and get_tree().current_scene != null:
+		_step_dust_timer -= delta
+		if _step_dust_timer <= 0.0:
+			_step_dust_timer = 0.28
+			var pool := VfxPoolScript.get_or_create(get_tree().current_scene)
+			if pool != null:
+				pool.spawn_footstep_dust(global_position, true, false)
+	else:
+		_step_dust_timer = 0.0
 	var move_sens := float(ConfigManager.get_value("controls", "move_sensitivity", 1.0))
 	var scaled_input := (move_input * move_sens).limit_length(1.0)
 
@@ -993,26 +1012,9 @@ func _spawn_elimination_fx() -> void:
 	var tree := get_tree()
 	if tree == null or tree.current_scene == null:
 		return
-	var ring := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.35
-	sm.height = 0.7
-	sm.radial_segments = 8
-	sm.rings = 4
-	ring.mesh = sm
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.25, 0.85, 1.0, 0.65)
-	ring.material_override = mat
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tree.current_scene.add_child(ring)
-	ring.global_position = global_position + Vector3(0.0, 0.9, 0.0)
-	var tw := ring.create_tween()
-	tw.set_parallel(true)
-	tw.tween_property(ring, "scale", Vector3.ONE * 2.4, 0.35)
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.35)
-	tw.chain().tween_callback(ring.queue_free)
+	var pool := VfxPoolScript.get_or_create(tree.current_scene)
+	if pool != null:
+		pool.spawn_elimination_fx(global_position)
 
 
 func _find_loot_manager() -> LootManager:

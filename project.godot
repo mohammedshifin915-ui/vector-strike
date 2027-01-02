@@ -26,6 +26,7 @@ PlayerManager="*res://autoload/player_manager.gd"
 NetworkManager="*res://autoload/network_manager.gd"
 GraphicsSettings="*res://scripts/core/graphics_settings.gd"
 MatchReplayManager="*res://autoload/match_replay_manager.gd"
+ProgressionManager="*res://autoload/progression_manager.gd"
 
 [display]
 

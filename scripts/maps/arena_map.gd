@@ -11,6 +11,7 @@ const WeaponRegistryScript := preload("res://scripts/weapons/weapon_registry.gd"
 const CharacterRegistryScript := preload("res://scripts/characters/character_registry.gd")
 const CosmeticRegistryScript := preload("res://scripts/characters/cosmetic_registry.gd")
 const MapCollisionRepairScript := preload("res://scripts/maps/map_collision_repair.gd")
+const VfxPoolScript := preload("res://scripts/vfx/vfx_pool.gd")
 
 @export var map_id: String = "arena_01"
 @export var map_display_name: String = "DUSTYARD"
@@ -55,8 +56,47 @@ func _ready() -> void:
 
 	if not GameStateManager.is_dedicated_server:
 		GraphicsSettings.apply_map_graphics(self)
+		VfxPoolScript.get_or_create(self)
+		_setup_ambient_particles()
 
 	map_ready.emit(map_id)
+
+
+func _setup_ambient_particles() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	# snow_base (arena_02) and jungle_ruins (arena_05) already have dedicated weather particles.
+	if map_id == "arena_02" or map_id == "arena_05":
+		return
+	var preset := GraphicsSettings.get_configured_preset()
+	if preset == "low":
+		return
+	if get_node_or_null("AmbientWindParticles") != null:
+		return
+	var ratio := float(GraphicsSettings.PRESETS.get(preset, {}).get("particle_ratio", 0.7))
+	var wind := CPUParticles3D.new()
+	wind.name = "AmbientWindParticles"
+	wind.amount = maxi(12, roundi(28.0 * ratio))
+	wind.lifetime = 3.6
+	wind.preprocess = 1.5
+	wind.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	wind.emission_box_extents = Vector3(28.0, 6.0, 28.0)
+	wind.direction = Vector3(1.0, -0.08, 0.35).normalized()
+	wind.spread = 18.0
+	wind.initial_velocity_min = 2.2
+	wind.initial_velocity_max = 4.4
+	wind.gravity = Vector3.ZERO
+	wind.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mote := BoxMesh.new()
+	mote.size = Vector3(0.08, 0.08, 0.08)
+	wind.mesh = mote
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.86, 0.78, 0.62, 0.38) if map_id == "arena_01" else Color(0.78, 0.82, 0.86, 0.34)
+	wind.material_override = mat
+	wind.position = Vector3(0.0, 5.5, 0.0)
+	add_child(wind)
 
 
 func _is_tdm() -> bool:

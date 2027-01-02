@@ -3,6 +3,7 @@ extends RefCounted
 ## Server-authoritative raycast hit detection and damage validation.
 
 const WORLD_AND_ACTORS_MASK := 3 # Layer 1 (World) + Layer 2 (Players/Bots)
+const VfxPoolScript := preload("res://scripts/vfx/vfx_pool.gd")
 
 
 static func resolve_shot(
@@ -53,6 +54,7 @@ static func resolve_shot(
 
 		var collider: Variant = result.get("collider", null)
 		var hit_pos: Vector3 = result.get("position", ray_origin + dir * max_range)
+		var hit_normal: Vector3 = result.get("normal", Vector3.UP)
 		var hit_actor := false
 		var killed_actor := false
 
@@ -73,6 +75,8 @@ static func resolve_shot(
 
 		hits.append({
 			"position": hit_pos,
+			"normal": hit_normal,
+			"surface": VfxPoolScript.classify_surface(collider),
 			"hit_actor": hit_actor,
 			"killed_actor": killed_actor,
 		})
